@@ -1,14 +1,22 @@
 /* Avaliação SMS · service worker: guarda a tela do app no celular para abrir sem internet.
    A API (script.google.com) nunca passa pelo cache: dados e envios são tratados pelo próprio app. */
-const V = 'avsms-2.23.0-645c74ba9ff5';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const V = 'avsms-bp-20261203';
+const SHELL = ['./', './index.html', './offline/', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k.startsWith('avsms-')).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || /script\.google(usercontent)?\.com$/.test(u.hostname)) return;
   if (u.origin === location.origin) {
-    if (r.mode === 'navigate' || u.pathname.endsWith('/') || u.pathname.endsWith('index.html')) {
+    const base = new URL('./', self.location.href);
+    const online = new URL('online/', base).pathname;
+    if (u.pathname === online.slice(0, -1) || u.pathname.startsWith(online)) return;
+    const offline = new URL('offline/', base);
+    if ([offline.pathname.slice(0, -1), offline.pathname, new URL('index.html', offline).pathname].includes(u.pathname)) {
+      e.respondWith(fetch(r).catch(async () => (await caches.open(V)).match(offline.href)));
+      return;
+    }
+    if ([base.pathname, new URL('index.html', base).pathname].includes(u.pathname)) {
       // tela do app: tenta a versão nova (3 s), senão usa a guardada
       e.respondWith((async () => {
         const c = await caches.open(V);

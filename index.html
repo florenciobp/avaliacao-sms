@@ -2,8 +2,8 @@
 <html lang="pt-BR">
 <head>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
-<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -573,6 +573,7 @@ function vHome(){
     <div class="rel" style="margin-top:22px"><div class="eyebrow">Avaliação SMS</div><h1 class="hello">Olá, ${esc(first.charAt(0).toUpperCase()+first.slice(1))}</h1>
     <div class="hsub">${PAPEL[c.papel]} · Regional ${esc(c.regionais.includes('*')?'todas':c.regionais.join(', '))}</div></div></header>
   <main>${OFF.homeHtml()}
+    ${vPinHome()}
     <button class="queue" data-a="filaFotos"><div><b>Validação de fotos</b><span>Solicitações atribuídas a você</span></div></button>
     ${rev?`<button class="queue" data-a="queue"><div><b>Aguardando sua revisão</b><span>Sem autoaprovação</span></div><strong>${queue}</strong></button>`:''}
     ${c.papel!=='REVISOR'?`<section class="col"><h2 class="h2">Nova avaliação</h2><div class="tiles">${Object.keys(SIG).filter(k=>c.modulos[k]&&!c.modulos[k].oculto).map(k=>`<button class="tile" data-a="novo" data-m="${k}"><span class="badge">${SIG[k]}</span><b>${esc(c.modulos[k].nome)}</b><small>${esc(c.modulos[k].fonte)}</small></button>`).join('')}${c.modulos.seguranca&&(S.cfg.seg||{}).MA?`<button class="tile" data-a="novo" data-m="seguranca" data-f="${esc(Object.keys(SEGOPC).find(k=>SEGOPC[k]==='MA'))}"><span class="badge">MA</span><b>Inspeção de meio ambiente</b><small>IT_SMS_007 F3 Rev. 02 · 25 itens · relatório somente ambiental</small></button>`:''}</div></section>`:''}
@@ -807,11 +808,25 @@ function vAdmin(){
       <button class="lnk" data-a="usrEd" data-i="${i}">Editar</button></div>
       <span class="muted sm">Fotos · ${esc(FOTO_MODOS[u.permissaoFotos]||FOTO_MODOS.DIRETO)}${u.validadorFotos?' · '+esc(u.validadorFotos):''}${u.habilitadoCritico?' · <b>habilitado desvio crítico</b>':''}</span>
       ${u.link?`<div class="row" style="gap:8px"><button class="btn" style="height:48px;font-size:14px" data-a="usrZap" data-i="${i}">WhatsApp</button><button class="btn" style="height:48px;font-size:14px" data-a="usrMail" data-i="${i}">E-mail</button><button class="btn" style="height:48px;font-size:14px" data-a="usrCopy" data-i="${i}">Copiar</button></div>
+      <span class="muted sm">PIN: <b>${u.pin==='OK'?'criado':u.pin==='BLOQ'?'bloqueado':'não criado'}</b>${u.pin&&u.pin!=='SEM'?` · <button class="lnk" style="height:auto;padding:0;font-size:13px" data-a="usrPinZerar" data-i="${i}">zerar PIN</button>`:''}</span>
       <span class="muted sm">Link enviado: <b>${u.linkOffline&&u.link===u.linkOffline?'app instalável (funciona sem internet)':'link web (precisa de internet)'}</b>${u.linkOffline&&u.linkWeb?` · <button class="lnk" style="height:auto;padding:0;font-size:13px" data-a="usrCopy2" data-i="${i}">copiar ${u.link===u.linkOffline?'o link web':'o link do app instalável'}</button>`:''}</span>`:''}
     </div>`).join(''):'<div class="empty">Nenhum usuário.</div>'}
   </main>`;
 }
-function msgLink(u){const off=u.linkOffline&&u.link===u.linkOffline;return 'Olá, '+(u.nome||'').split(' ')[0]+'! Seu acesso ao app Avaliação SMS · Braserv ('+(PAPEL[u.papel]||u.papel)+'):\n'+u.link+'\n\n'+(off?'1) Abra o link no celular COM internet.\n2) Instale: Android (Chrome) menu ⋮ > Instalar app; iPhone (Safari) Compartilhar > Adicionar à Tela de Início (se pedir, cole este link de novo).\n3) Pronto: o app abre e registra também SEM internet; o que for guardado no celular é enviado sozinho quando a conexão voltar.\n\n':'Abra no celular e use "Adicionar à tela inicial". ')+'O link é pessoal: não repasse.';}
+function vPinLogin(){
+  return `<div class="col10" id="pinLogin" style="gap:8px;margin-top:6px;background:#fff;border-radius:14px;padding:14px;border:1px solid #E3E6EF">
+    <b style="font-size:15px">Entrar com e-mail e PIN</b>
+    <label class="fld lbl">E-mail<input class="inp" id="plEmail" type="email" inputmode="email" autocomplete="username" placeholder="seu e-mail de acesso"></label>
+    <label class="fld lbl">PIN (6 números)<input class="inp" id="plPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" placeholder="••••••"></label>
+    <button type="button" class="btn p" style="min-height:48px" data-a="pinEntrar">Entrar</button>
+    <span class="muted sm">Ainda não tem PIN? Entre uma vez pelo link pessoal e crie o seu PIN na tela inicial.</span></div>`;
+}
+function vPinHome(){
+  const c=S.cfg;
+  return c.temPin?`<div class="row sb muted sm" style="padding:0 4px"><span>Entrada com e-mail + PIN: ativa</span><button class="lnk" style="height:auto;padding:0;font-size:13px" data-a="pinAbrir">Trocar PIN</button></div>`
+    :`<div class="note l"><b>Crie seu PIN de acesso</b>Com o PIN você entra só com e-mail + 6 números, sem precisar do link pessoal.<button class="btn p" style="margin-top:10px;width:100%" data-a="pinAbrir">Criar PIN</button></div>`;
+}
+function msgLink(u){const off=u.linkOffline&&u.link===u.linkOffline;return 'Olá, '+(u.nome||'').split(' ')[0]+'! Seu acesso ao app Avaliação SMS · Braserv ('+(PAPEL[u.papel]||u.papel)+'):\n'+u.link+'\n\n'+(off?'1) Abra o link no celular COM internet.\n2) Instale: Android (Chrome) menu ⋮ > Instalar app; iPhone (Safari) Compartilhar > Adicionar à Tela de Início (se pedir, cole este link de novo).\n3) Pronto: o app abre e registra também SEM internet; o que for guardado no celular é enviado sozinho quando a conexão voltar.\n\n':'Abra no celular e use "Adicionar à tela inicial". ')+'No primeiro acesso, crie seu PIN na tela inicial: depois você também entra só com e-mail + PIN.\n\nO link é pessoal: não repasse.';}
 function vLinksAdmin(){
   const L=S.lnk;if(!L)return '';const off=L.modo==='OFFLINE';
   return `<div class="box" id="lnkBox"><b class="h" style="font-size:16px">Links de acesso</b>
@@ -849,6 +864,15 @@ function renderSheet(){
       <div class="row"><button class="btn" data-a="decidirFotos" data-v="RECUSADA">Recusar</button>
       <button class="btn p" data-a="decidirFotos" data-v="APROVADA" ${s.imgs.every(Boolean)?'':'disabled'}>Aprovar</button></div>
       <button class="btn" data-a="fechar">Voltar</button></div></div>`;
+  } else if(s.t==='pin'){
+    el.innerHTML=`<div class="ov"><div class="sheet"><span class="grab"></span>
+      <span class="h" style="font-size:20px;font-weight:700">${S.cfg.temPin?'Trocar PIN':'Criar PIN'}</span>
+      <span class="muted" style="font-size:13px">Conta ${esc(S.cfg.email)}. Use 6 números que só você saiba; evite repetidos ou em sequência.</span>
+      <label class="fld lbl">Novo PIN<input class="inp" id="pnA" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="••••••"></label>
+      <label class="fld lbl">Repita o PIN<input class="inp" id="pnB" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="••••••"></label>
+      <span class="muted sm">O PIN fica protegido no servidor: ninguém consegue vê-lo. Se esquecer, o administrador zera e você cria outro pelo link.</span>
+      <div class="row" style="gap:10px"><button class="btn" data-a="fechar">Cancelar</button><button class="btn p" data-a="pinSalvar">Salvar PIN</button></div>
+    </div></div>`;
   } else if(s.t==='usr'){
     const u=s.u,ed=!!s.edit;
     el.innerHTML=`<div class="ov"><div class="sheet"><span class="grab"></span>
@@ -994,6 +1018,15 @@ const A={
   usrZap:d=>{const u=S.adm[Number(d.i)];window.open('https:\/\/wa.me/?text='+encodeURIComponent(msgLink(u)),'_blank');},
   usrMail:d=>{const u=S.adm[Number(d.i)];if(!u.emailCorp)return toast('Cadastre o e-mail corporativo desta pessoa para enviar o link por e-mail.');window.open('mailto:'+encodeURIComponent(u.emailCorp)+'?subject='+encodeURIComponent('Seu acesso ao app Avaliação SMS')+'&body='+encodeURIComponent(msgLink(u)),'_blank');},
   usrCopy:d=>copiar(S.adm[Number(d.i)].link),
+  pinEntrar:async()=>{const em=($('#plEmail')||{}).value||'',pin=($('#plPin')||{}).value||'';
+    if(!/^\S+@\S+\.\S+$/.test(em.trim())||!/^\d{6}$/.test(pin))return toast('Informe o e-mail e o PIN de 6 números.');
+    try{const r=await call('Entrando…','appPinEntrar',em.trim(),pin);try{localStorage.setItem('avsms_tk',r.tk);}catch(_){}location.reload();}catch(e){toast(e.message);}},
+  pinAbrir:()=>{S.sheet={t:'pin'};renderSheet();setTimeout(()=>{const x=$('#pnA');if(x)x.focus();},50);},
+  pinSalvar:async()=>{const a=($('#pnA')||{}).value||'',b=($('#pnB')||{}).value||'';
+    if(!/^\d{6}$/.test(a))return toast('O PIN deve ter 6 números.');if(a!==b)return toast('Os dois PINs não conferem.');
+    S.sheet=null;renderSheet();try{await call('Salvando PIN…','appPinDefinir',a);S.cfg.temPin=true;render(true);toast('PIN salvo. Agora você também entra com e-mail + PIN.');}catch(e){toast(e.message);S.sheet={t:'pin'};renderSheet();}},
+  usrPinZerar:async d=>{const u=S.adm[Number(d.i)];if(!confirm('Zerar o PIN de '+(u.nome||u.email)+'? A pessoa cria outro no próximo acesso pelo link.'))return;
+    try{S.adm=await call('Zerando PIN…','appAdminPinZerar',u.email);render(true);toast('PIN zerado.');}catch(e){toast(e.message);}},
   usrCopy2:d=>{const u=S.adm[Number(d.i)];copiar(u.link===u.linkOffline?u.linkWeb:u.linkOffline);},
   lkModo:async()=>{const L=S.lnk,novo=L.modo==='OFFLINE'?'WEB':'OFFLINE',url=($('#lkPwa')||{}).value||L.pwaUrl||'';
     if(novo==='OFFLINE'&&!url.trim())return toast('Informe o endereço do app instalável primeiro.');
@@ -1375,7 +1408,7 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
 (async function(){
   busy('Carregando…');
   try{S.cfg=await run('appIniciar');S.lista=await run('appListar');await OFF.iniciar();render();}
-  catch(e){if(!TK_URL&&navigator.onLine&&!/Sem internet/.test(e.message)){try{localStorage.removeItem('avsms_tk');}catch(_){}}$('#app').innerHTML=`<header class="hdr"><div class="b1"></div><div class="b2"></div><img class="logo rel" src="${LOGO_W}" alt="Braserv"></header><div class="fatal"><b class="h" style="font-size:20px">Acesso não liberado</b><span>${esc(TK?e.message:'Este endereço precisa do seu link pessoal de acesso.')}</span><ol style="margin:6px 0 0 18px;padding:0;line-height:1.55;font-size:13.5px"><li style="list-style:none;margin-left:-18px"><b>Já tem o link?</b> Cole aqui: <input class="inp" id="offLink" placeholder="Cole o link pessoal" style="margin:6px 0"><button class="btn" onclick="var v=document.getElementById('offLink').value,m=v.match(/u=([\w-]{4,64})/);if(m){localStorage.setItem('avsms_tk',m[1]);location.reload();}else alert('Link inválido: ele termina com u= e um código.');">Entrar</button></li><li>Abra o <b>link pessoal</b> que você recebeu por e-mail ou WhatsApp. Ele termina com <b>?u=</b> seguido de um código.</li><li>Depois de abrir uma vez, o app lembra do seu acesso neste aparelho e pode virar atalho na tela inicial.</li><li>Se o link não abrir, peça um novo ao coordenador (Florencio Neto) pela Central de acessos do SMS Integra.</li></ol><button type="button" class="btn p" style="margin-top:14px" onclick="location.reload()">Tentar de novo</button></div>`;}
+  catch(e){if(!TK_URL&&navigator.onLine&&!/Sem internet/.test(e.message)){try{localStorage.removeItem('avsms_tk');}catch(_){}}$('#app').innerHTML=`<header class="hdr"><div class="b1"></div><div class="b2"></div><img class="logo rel" src="${LOGO_W}" alt="Braserv"></header><div class="fatal"><b class="h" style="font-size:20px">${TK?'Acesso não liberado':'Entrar no app'}</b><span>${esc(TK?e.message:'Entre com seu e-mail e PIN, ou pelo seu link pessoal.')}</span>${vPinLogin()}<ol style="margin:6px 0 0 18px;padding:0;line-height:1.55;font-size:13.5px"><li style="list-style:none;margin-left:-18px"><b>Já tem o link?</b> Cole aqui: <input class="inp" id="offLink" placeholder="Cole o link pessoal" style="margin:6px 0"><button class="btn" onclick="var v=document.getElementById('offLink').value,m=v.match(/u=([\w-]{4,64})/);if(m){localStorage.setItem('avsms_tk',m[1]);location.reload();}else alert('Link inválido: ele termina com u= e um código.');">Entrar</button></li><li>Ou abra o <b>link pessoal</b> que você recebeu por e-mail ou WhatsApp. Ele termina com <b>?u=</b> seguido de um código.</li><li>Depois de abrir uma vez, o app lembra do seu acesso neste aparelho e pode virar atalho na tela inicial.</li><li>Se o link não abrir, peça um novo ao coordenador (Florencio Neto) pela Central de acessos do SMS Integra.</li></ol><button type="button" class="btn p" style="margin-top:14px" onclick="location.reload()">Tentar de novo</button></div>`;}
   finally{busy('');}
 })();
 </script>

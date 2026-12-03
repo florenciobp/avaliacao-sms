@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Avaliação SMS · Braserv</title>
+<title>Avaliação SMS BP</title>
 <style>
 #offbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 6px);z-index:60;font:600 12.5px Montserrat,Arial,sans-serif;border-radius:999px;padding:6px 12px;display:flex;align-items:center;gap:6px;box-shadow:0 2px 10px rgba(0,0,0,.15);max-width:94vw;white-space:nowrap}
 #offbar.ok{display:none}#offbar i{width:8px;height:8px;border-radius:50%;display:inline-block}
@@ -226,7 +226,7 @@ body.avb-on main{padding-bottom:92px}
    · sem internet, fotos e registros ficam na fila "Pendentes de envio" e sobem sozinhos quando a conexão volta;
    · o preenchimento em andamento é salvo no celular a cada poucos segundos (não se perde se o navegador fechar). */
 const OFF = (function () {
-  const API = 'https://script.google.com/macros/s/AKfycbxK0PeiOb05ZC3ggwAlxtNC12omnkQ9zVdeXgs08xXwAxZDnSRUkJiGibvCk1TliRF-/exec';
+  const API = 'https://script.google.com/macros/s/AKfycbxANod5YZVU2h4Pa7S1FS-cB_dp1q8JVUZORcdz4BGxgUo7K6ObaG55AMXSrQZkepuT/exec';
   const LEITURA = ['appIniciar', 'appListar', 'appAbrir', 'appMidia', 'appInspUltima', 'appKitUltimo', 'appRevisoresListar',
     'appAdminListar', 'appEmailsListar', 'appAdminVersao', 'appListarValidacoesFotos', 'appVerValidacaoFotos'];
   const SO_ONLINE = 'Sem internet: esta ação precisa de conexão. O que você preencher pode ser guardado e enviado depois.';
@@ -570,7 +570,7 @@ function vHome(){
   const cnt=k=>S.lista.filter(r=>k==='Todos'||r.status===k).length;
   return `<header class="hdr"><div class="b1"></div><div class="b2"></div>
     <div class="rel row sb"><img class="logo" src="${LOGO_W}" alt="Braserv"><div class="row">${c.papel==='ADMIN'?'<button class="pill" data-a="admin">Usuários</button>':''}<button class="pill" data-a="reload" aria-label="Atualizar lista" style="width:44px;padding:0;font-size:20px">↻</button></div></div>
-    <div class="rel" style="margin-top:22px"><div class="eyebrow">Avaliação SMS</div><h1 class="hello">Olá, ${esc(first.charAt(0).toUpperCase()+first.slice(1))}</h1>
+    <div class="rel" style="margin-top:22px"><div class="eyebrow">Avaliação SMS BP</div><h1 class="hello">Olá, ${esc(first.charAt(0).toUpperCase()+first.slice(1))}</h1>
     <div class="hsub">${PAPEL[c.papel]} · Regional ${esc(c.regionais.includes('*')?'todas':c.regionais.join(', '))}</div></div></header>
   <main>${OFF.homeHtml()}
     ${vPinHome()}
@@ -828,7 +828,7 @@ function vPinHome(){
   return c.temPin?`<div class="row sb muted sm" style="padding:0 4px"><span>Entrada com e-mail + PIN: ativa</span><button class="lnk" style="height:auto;padding:0;font-size:13px" data-a="pinAbrir">Trocar PIN</button></div>`
     :`<div class="note l"><b>Crie seu PIN de acesso</b>Com o PIN você entra só com e-mail + 6 números, sem precisar do link pessoal.<button class="btn p" style="margin-top:10px;width:100%" data-a="pinAbrir">Criar PIN</button></div>`;
 }
-function msgLink(u){const off=u.linkOffline&&u.link===u.linkOffline;return 'Olá, '+(u.nome||'').split(' ')[0]+'! Seu acesso ao app Avaliação SMS · Braserv ('+(PAPEL[u.papel]||u.papel)+'):\n'+u.link+'\n\n'+(off?'1) Abra o link no celular COM internet.\n2) Instale: Android (Chrome) menu ⋮ > Instalar app; iPhone (Safari) Compartilhar > Adicionar à Tela de Início (se pedir, cole este link de novo).\n3) Pronto: o app abre e registra também SEM internet; o que for guardado no celular é enviado sozinho quando a conexão voltar.\n\n':'Abra no celular e use "Adicionar à tela inicial". ')+'No primeiro acesso, crie seu PIN na tela inicial: depois você também entra só com e-mail + PIN.\n\nO link é pessoal: não repasse.';}
+function msgLink(u){const off=u.linkOffline&&u.link===u.linkOffline;return 'Olá, '+(u.nome||'').split(' ')[0]+'! Seu acesso ao app Avaliação SMS BP ('+(PAPEL[u.papel]||u.papel)+'):\n'+u.link+'\n\n'+(off?'1) Abra o link no celular COM internet.\n2) Instale: Android (Chrome) menu ⋮ > Instalar app; iPhone (Safari) Compartilhar > Adicionar à Tela de Início (se pedir, cole este link de novo).\n3) Pronto: o app abre e registra também SEM internet; o que for guardado no celular é enviado sozinho quando a conexão voltar.\n\n':'Abra no celular e use "Adicionar à tela inicial". ')+'No primeiro acesso, crie seu PIN na tela inicial: depois você também entra só com e-mail + PIN.\n\nO link é pessoal: não repasse.';}
 function vLinksAdmin(){
   const L=S.lnk;if(!L)return '';const off=L.modo==='OFFLINE';
   return `<div class="box" id="lnkBox"><b class="h" style="font-size:16px">Links de acesso</b>
@@ -1018,7 +1018,7 @@ const A={
     catch(e){toast(e.message);S.sheet=s;renderSheet();}
   },
   usrZap:d=>{const u=S.adm[Number(d.i)];window.open('https:\/\/wa.me/?text='+encodeURIComponent(msgLink(u)),'_blank');},
-  usrMail:d=>{const u=S.adm[Number(d.i)];if(!u.emailCorp)return toast('Cadastre o e-mail corporativo desta pessoa para enviar o link por e-mail.');window.open('mailto:'+encodeURIComponent(u.emailCorp)+'?subject='+encodeURIComponent('Seu acesso ao app Avaliação SMS')+'&body='+encodeURIComponent(msgLink(u)),'_blank');},
+  usrMail:d=>{const u=S.adm[Number(d.i)];if(!u.emailCorp)return toast('Cadastre o e-mail corporativo desta pessoa para enviar o link por e-mail.');window.open('mailto:'+encodeURIComponent(u.emailCorp)+'?subject='+encodeURIComponent('Seu acesso ao app Avaliação SMS BP')+'&body='+encodeURIComponent(msgLink(u)),'_blank');},
   usrCopy:d=>copiar(S.adm[Number(d.i)].link),
   pinEntrar:async()=>{const em=($('#plEmail')||{}).value||'',pin=($('#plPin')||{}).value||'';
     if(!/^\S+@\S+\.\S+$/.test(em.trim())||!/^\d{6}$/.test(pin))return toast('Informe o e-mail e o PIN de 6 números.');

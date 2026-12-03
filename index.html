@@ -798,6 +798,7 @@ function vAdmin(){
     ${nova?`<div class="note l"><b>Atualização disponível · v${esc(v.disponivel)}</b>Instala a nova versão para todos, sem trocar os links.<button class="btn p" style="margin-top:10px;width:100%" data-a="atualizarApp">Atualizar agora</button></div>`:''}
     ${vRevisoresAdmin(l)}
     ${vEmailsAdmin()}
+    ${vLinksAdmin()}
     <div class="note b">Cada pessoa entra pelo próprio link. Ele vale como senha: envie só para a pessoa. Para cortar um acesso, desative o usuário ou gere um novo link.</div>
     ${l.length?l.map((u,i)=>`<div class="box" style="${u.ativo?'':'opacity:.55'}">
       <div class="row sb" style="align-items:flex-start"><div class="grow col10" style="gap:3px"><b style="font-size:15px">${esc(u.nome||u.email)}</b><span class="muted sm ell">${esc(u.email)}</span>
@@ -805,11 +806,24 @@ function vAdmin(){
       <span class="row" style="flex-wrap:wrap;gap:6px"><span class="badge">${esc(PAPEL[u.papel]||u.papel)}</span><span class="muted sm">Regional ${u.regionais==='*'?'Todas':esc(u.regionais)}${u.matricula?' · Mat. '+esc(u.matricula):''}${u.ativo?'':' · desativado'}</span></span></div>
       <button class="lnk" data-a="usrEd" data-i="${i}">Editar</button></div>
       <span class="muted sm">Fotos · ${esc(FOTO_MODOS[u.permissaoFotos]||FOTO_MODOS.DIRETO)}${u.validadorFotos?' · '+esc(u.validadorFotos):''}${u.habilitadoCritico?' · <b>habilitado desvio crítico</b>':''}</span>
-      ${u.link?`<div class="row" style="gap:8px"><button class="btn" style="height:48px;font-size:14px" data-a="usrZap" data-i="${i}">WhatsApp</button><button class="btn" style="height:48px;font-size:14px" data-a="usrMail" data-i="${i}">E-mail</button><button class="btn" style="height:48px;font-size:14px" data-a="usrCopy" data-i="${i}">Copiar</button></div>`:''}
+      ${u.link?`<div class="row" style="gap:8px"><button class="btn" style="height:48px;font-size:14px" data-a="usrZap" data-i="${i}">WhatsApp</button><button class="btn" style="height:48px;font-size:14px" data-a="usrMail" data-i="${i}">E-mail</button><button class="btn" style="height:48px;font-size:14px" data-a="usrCopy" data-i="${i}">Copiar</button></div>
+      <span class="muted sm">Link enviado: <b>${u.linkOffline&&u.link===u.linkOffline?'app instalável (funciona sem internet)':'link web (precisa de internet)'}</b>${u.linkOffline&&u.linkWeb?` · <button class="lnk" style="height:auto;padding:0;font-size:13px" data-a="usrCopy2" data-i="${i}">copiar ${u.link===u.linkOffline?'o link web':'o link do app instalável'}</button>`:''}</span>`:''}
     </div>`).join(''):'<div class="empty">Nenhum usuário.</div>'}
   </main>`;
 }
-function msgLink(u){return 'Olá, '+(u.nome||'').split(' ')[0]+'! Seu acesso ao app Avaliação SMS · Braserv ('+(PAPEL[u.papel]||u.papel)+'):\n'+u.link+'\n\nAbra no celular e use "Adicionar à tela inicial". O link é pessoal: não repasse.';}
+function msgLink(u){const off=u.linkOffline&&u.link===u.linkOffline;return 'Olá, '+(u.nome||'').split(' ')[0]+'! Seu acesso ao app Avaliação SMS · Braserv ('+(PAPEL[u.papel]||u.papel)+'):\n'+u.link+'\n\n'+(off?'1) Abra o link no celular COM internet.\n2) Instale: Android (Chrome) menu ⋮ > Instalar app; iPhone (Safari) Compartilhar > Adicionar à Tela de Início (se pedir, cole este link de novo).\n3) Pronto: o app abre e registra também SEM internet; o que for guardado no celular é enviado sozinho quando a conexão voltar.\n\n':'Abra no celular e use "Adicionar à tela inicial". ')+'O link é pessoal: não repasse.';}
+function vLinksAdmin(){
+  const L=S.lnk;if(!L)return '';const off=L.modo==='OFFLINE';
+  return `<div class="box" id="lnkBox"><b class="h" style="font-size:16px">Links de acesso</b>
+  <span class="muted sm">O código pessoal de cada pessoa é o mesmo nos dois formatos; aqui você escolhe qual link é enviado por WhatsApp, e-mail e Copiar.</span>
+  <div class="note ${off?'l':'b'}"><b>${off?'Enviando o app instalável':'Enviando o link web'}</b>${off?'Abre como aplicativo no celular e funciona também sem internet: registros e fotos ficam guardados e sobem sozinhos quando a conexão volta.':'Abre o app pelo navegador e precisa de internet o tempo todo.'} Os links já enviados continuam funcionando.</div>
+  ${L.global?`<div class="col10" style="gap:8px">
+    <button class="tg ${off?'on':''}" data-a="lkModo"><span>Enviar o app instalável (funciona sem internet)</span><span class="sw"></span></button>
+    <label class="fld lbl">Endereço do app instalável<input class="inp" id="lkPwa" inputmode="url" placeholder="https://florenciobp.github.io/avaliacao-sms/" value="${esc(L.pwaUrl||'')}"></label>
+    <button class="btn" style="min-height:44px;width:100%" data-a="lkSalvar">Salvar endereço</button>
+    <span class="muted sm">Link web atual: ${esc(L.webUrl||'')}</span></div>`:`<span class="muted sm">Só o administrador geral altera o formato e o endereço.</span>`}
+  </div>`;
+}
 function renderSheet(){
   const el=$('#sheet'),s=S.sheet;
   if(!s){el.innerHTML='';return;}
@@ -925,7 +939,7 @@ function usrRegionais(){
   return [...new Set([...marcadas,...outras])].join(', ');
 }
 const usrLer=()=>{const s=S.sheet;Object.assign(s.u,{email:$('#uEmail').value.trim(),nome:$('#uNome').value.trim(),matricula:$('#uMat').value.replace(/\D/g,''),regionais:usrRegionais(),treinadoEm:$('#uTre').value,permissaoFotos:$('#uFoto').value,validadorFotos:$('#uValidador').value,emailCorp:($('#uCorp')?$('#uCorp').value.trim().toLowerCase():'')});};
-async function abrirAdmin(){try{S.adm=await call('Carregando usuários…','appAdminListar');}catch(e){toast(e.message);return;}S.screen='admin';render();run('appRevisoresListar').then(v=>{S.revs=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appEmailsListar').then(v=>{S.mails=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appAdminVersao').then(v=>{S.ver=v;if(S.screen==='admin')render(true);}).catch(()=>{});}
+async function abrirAdmin(){try{S.adm=await call('Carregando usuários…','appAdminListar');}catch(e){toast(e.message);return;}S.screen='admin';render();run('appRevisoresListar').then(v=>{S.revs=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appEmailsListar').then(v=>{S.mails=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appAdminVersao').then(v=>{S.ver=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appAdminLinksCfg').then(v=>{S.lnk=v;if(S.screen==='admin')render(true);}).catch(()=>{});}
 function copiar(t){const done=()=>toast('Link copiado.');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(()=>prompt('Copie o link:',t));}else prompt('Copie o link:',t);}
 const A={
   admin:()=>abrirAdmin(),
@@ -980,6 +994,13 @@ const A={
   usrZap:d=>{const u=S.adm[Number(d.i)];window.open('https:\/\/wa.me/?text='+encodeURIComponent(msgLink(u)),'_blank');},
   usrMail:d=>{const u=S.adm[Number(d.i)];if(!u.emailCorp)return toast('Cadastre o e-mail corporativo desta pessoa para enviar o link por e-mail.');window.open('mailto:'+encodeURIComponent(u.emailCorp)+'?subject='+encodeURIComponent('Seu acesso ao app Avaliação SMS')+'&body='+encodeURIComponent(msgLink(u)),'_blank');},
   usrCopy:d=>copiar(S.adm[Number(d.i)].link),
+  usrCopy2:d=>{const u=S.adm[Number(d.i)];copiar(u.link===u.linkOffline?u.linkWeb:u.linkOffline);},
+  lkModo:async()=>{const L=S.lnk,novo=L.modo==='OFFLINE'?'WEB':'OFFLINE',url=($('#lkPwa')||{}).value||L.pwaUrl||'';
+    if(novo==='OFFLINE'&&!url.trim())return toast('Informe o endereço do app instalável primeiro.');
+    if(!confirm(novo==='OFFLINE'?'Passar a enviar o link do app instalável (funciona sem internet)? Os links já enviados continuam valendo.':'Voltar a enviar o link web? Os links já enviados continuam valendo.'))return;
+    try{S.lnk=await call('Salvando…','appAdminLinksSalvar',{modo:novo,pwaUrl:url});S.adm=await run('appAdminListar');render(true);toast(novo==='OFFLINE'?'Links novos: app instalável.':'Links novos: link web.');}catch(e){toast(e.message);}},
+  lkSalvar:async()=>{const url=($('#lkPwa')||{}).value||'';
+    try{S.lnk=await call('Salvando…','appAdminLinksSalvar',{modo:S.lnk.modo,pwaUrl:url});S.adm=await run('appAdminListar');render(true);toast('Endereço salvo.');}catch(e){toast(e.message);}},
   atualizarApp:async()=>{
     if(!confirm('Instalar a versão '+S.ver.disponivel+' agora? Quem estiver usando o app precisará recarregar a página.'))return;
     try{const r=await call('Atualizando o app…','appAdminAtualizar');toast(r.igual?'O app já está na versão mais recente.':'App atualizado para a versão '+r.versao+'. Feche e abra o app de novo.');S.ver={atual:r.versao,disponivel:r.versao};render(true);}

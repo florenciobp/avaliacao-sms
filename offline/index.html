@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avaliação SMS BP · Offline</title>
+<meta name="referrer" content="no-referrer">
+</head><body>
+<p><a id="abrir" href="../">Abrir aplicativo instalável</a></p>
+<script>
+const link = document.getElementById('abrir');
+const destino = new URL(link.href);
+destino.search = location.search;
+destino.hash = location.hash;
+link.href = destino.href;
+location.replace(destino.href);
+</script>
+</body></html>

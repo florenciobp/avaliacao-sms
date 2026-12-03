@@ -819,7 +819,9 @@ function vPinLogin(){
     <label class="fld lbl">E-mail<input class="inp" id="plEmail" type="email" inputmode="email" autocomplete="username" placeholder="seu e-mail de acesso"></label>
     <label class="fld lbl">PIN (6 números)<input class="inp" id="plPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" placeholder="••••••"></label>
     <button type="button" class="btn p" style="min-height:48px" data-a="pinEntrar">Entrar</button>
-    <span class="muted sm">Ainda não tem PIN? Entre uma vez pelo link pessoal e crie o seu PIN na tela inicial.</span></div>`;
+    <span class="muted sm">Ainda não tem PIN? Entre uma vez pelo link pessoal e crie o seu PIN na tela inicial.</span>
+    <button type="button" class="btn" style="min-height:48px" data-a="linkEnviar">Não tenho o link: receber por e-mail</button>
+    <span class="muted sm">Digite o e-mail acima e toque no botão: o link chega no e-mail cadastrado (corporativo, se houver).</span></div>`;
 }
 function vPinHome(){
   const c=S.cfg;
@@ -1021,6 +1023,8 @@ const A={
   pinEntrar:async()=>{const em=($('#plEmail')||{}).value||'',pin=($('#plPin')||{}).value||'';
     if(!/^\S+@\S+\.\S+$/.test(em.trim())||!/^\d{6}$/.test(pin))return toast('Informe o e-mail e o PIN de 6 números.');
     try{const r=await call('Entrando…','appPinEntrar',em.trim(),pin);try{localStorage.setItem('avsms_tk',r.tk);}catch(_){}location.reload();}catch(e){toast(e.message);}},
+  linkEnviar:async()=>{const em=(($('#plEmail')||{}).value||'').trim();if(!/^\S+@\S+\.\S+$/.test(em))return toast('Digite seu e-mail no campo acima.');
+    try{const r=await call('Enviando…','appLinkEnviar',em);toast(r.msg);}catch(e){toast(e.message);}},
   pinAbrir:()=>{S.sheet={t:'pin'};renderSheet();setTimeout(()=>{const x=$('#pnA');if(x)x.focus();},50);},
   pinSalvar:async()=>{const a=($('#pnA')||{}).value||'',b=($('#pnB')||{}).value||'';
     if(!/^\d{6}$/.test(a))return toast('O PIN deve ter 6 números.');if(a!==b)return toast('Os dois PINs não conferem.');

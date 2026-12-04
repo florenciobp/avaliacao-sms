@@ -38,11 +38,14 @@ async function run(engine,options) {
     await ctx.close();
 
     const app=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true,serviceWorkers:'block'});
-    let received=[];
+    const received=[];
+    const writes=[];
+    let confirmWrite=false;
     await app.route('https://script.google.com/macros/**', async route=>{
       const p=route.request().postDataJSON();
       received.push(p.fn);
-      const payload={appIniciar:{...config,email:p.tk==='outra'?'outra@example.test':config.email},appListar:[record],appAbrir:record,appMidia:media}[p.fn];
+      if(p.fn==='appSalvar') writes.push(p.qid);
+      const payload={appSalvar:confirmWrite?{id:'CONFIRMADO-01'}:{},appIniciar:{...config,email:p.tk==='outra'?'outra@example.test':config.email},appListar:[record],appAbrir:record,appMidia:media}[p.fn];
       await route.fulfill({status:200,headers:{'access-control-allow-origin':'*','content-type':'application/json'},body:JSON.stringify({ok:payload!==undefined,r:payload})});
     });
     const signed=await app.newPage();
@@ -59,10 +62,58 @@ async function run(engine,options) {
     await signed.getByRole('button',{name:'Pré-visualizar',exact:true}).click();
     assert.doesNotMatch(await signed.locator('#avReport section').innerText(),/Manta absorvente/);
     assert.match(await signed.locator('#avReport section').innerText(),/Barreira de contenção/);
+    const [partialDownload] = await Promise.all([
+      signed.waitForEvent('download'),
+      signed.getByRole('button',{name:'Baixar PDF',exact:true}).click()
+    ]);
+    assert.equal(partialDownload.suggestedFilename(),'AVSMS_Parcial_TESTE-REG-01.pdf');
+    const pdf=await readFile(await partialDownload.path());
+    assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
+    await signed.getByRole('button',{name:'Voltar ao registro',exact:true}).click();
+
+    // Directly seed one synthetic pending record to exercise the production queue code.
+    await app.setOffline(true);
+    await signed.getByRole('button',{name:'PDF personalizado',exact:true}).click();
+    await signed.getByText('Meio Ambiente · Kit Ambiental',{exact:true}).locator('..').getByRole('button',{name:'Selecionar tópico'}).click();
+    await signed.getByRole('button',{name:'Pré-visualizar',exact:true}).click();
+    const [offlineDownload] = await Promise.all([
+      signed.waitForEvent('download'),
+      signed.getByRole('button',{name:'Baixar PDF',exact:true}).click()
+    ]);
+    assert.equal(offlineDownload.suggestedFilename(),'AVSMS_Parcial_TESTE-REG-01.pdf');
+    await signed.getByRole('button',{name:'Voltar ao registro',exact:true}).click();
+
+    await signed.evaluate(async ()=>{
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('autora@example.test'));
+      const owner=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+      await new Promise((resolve,reject)=>{
+        const open=indexedDB.open('avsms_off_hml2_'+owner,1);
+        open.onerror=()=>reject(open.error);
+        open.onsuccess=()=>{
+          const db=open.result,tx=db.transaction('fila','readwrite');
+          tx.onerror=()=>reject(tx.error);
+          tx.oncomplete=()=>{db.close();resolve();};
+          const qid='Q-TESTE-PERSISTENTE';
+          tx.objectStore('fila').put({qid,t:Date.now(),titulo:'Teste de sincronização',
+            p:{modulo:'seguranca',titulo:'Teste de sincronização',app:{fotos:[]}},fotosMap:{}},qid);
+        };
+      });
+    });
+    const firstWrite=signed.waitForResponse(r=>r.url().includes('script.google.com') &&
+      r.request().postDataJSON().fn==='appSalvar');
+    await app.setOffline(false);
+    await firstWrite;
+    assert.deepEqual(writes,['Q-TESTE-PERSISTENTE']);
+    await signed.waitForFunction(()=>window.AVSMS_DIAGNOSTICS().pending===1);
+    await signed.reload();
+    confirmWrite=true;
+    await signed.waitForFunction(()=>window.AVSMS_DIAGNOSTICS &&
+      window.AVSMS_DIAGNOSTICS().api==='respondeu' && window.AVSMS_DIAGNOSTICS().pending===0);
+    assert.deepEqual(writes,['Q-TESTE-PERSISTENTE','Q-TESTE-PERSISTENTE']);
     assert.ok(received.includes('appIniciar')&&received.includes('appAbrir')&&received.includes('appMidia'));
     assert.deepEqual(errors,[]);
     await app.close();
-    console.log(engine.name()+': inicialização, retorno offline da interface, link pessoal fictício, consulta e recorte do Kit conferidos.');
+    console.log(engine.name()+': inicialização, retorno offline da interface, link pessoal fictício, consulta, PDF do Kit e repetição da mesma chave até a confirmação conferidos.');
   } finally {await browser.close();}
 }
 

@@ -215,9 +215,26 @@ body.avb-on main{padding-bottom:92px}
 .tab.on{color:var(--navy);border-bottom-color:var(--ora)}.tab.err{color:#A61B1B}
 .tg2.g{background:#EEF1D7;color:#3F4A06}
 </style>
+<style>#avManual [hidden],#avBoot[hidden],#avBoot [hidden]{display:none!important} #avManual summary{cursor:pointer;font-weight:700;} #avManual p:empty,#avManual pre:empty{display:none;}</style>
 </head>
 <body>
-<div id="app"></div><div id="sheet"></div><div id="toast"></div><div id="busy"></div>
+<section id="avBoot" role="status" style="margin:20px auto;max-width:620px;padding:18px;background:white;color:#293684;border-radius:12px">
+  <img src="apple-touch-icon.png" alt="BRASERV" width="64" height="64">
+  <h1>Avaliação SMS BP</h1>
+  <p id="avBootStatus">Preparando o aplicativo…</p>
+  <div id="avBootRecovery" hidden><button type="button" class="btn" onclick="location.reload()">Tentar novamente</button> <a href="recovery.html">Recuperar acesso</a> · <a href="online/">Abrir online</a></div>
+  <noscript><p>Ative o JavaScript para usar o aplicativo ou <a href="recovery.html">consulte a recuperação</a>.</p></noscript>
+</section>
+<details id="avManual" style="margin:14px auto;padding:10px 14px;max-width:680px;background:white;border-radius:10px;color:#293684">
+  <summary>Instalar ou reinstalar · <span id="avVersion"></span></summary>
+  <p id="avLocalStatus" role="status"></p>
+  <p id="avUpdate" hidden>Atualização disponível. Salve o que estiver preenchendo e feche todas as janelas do aplicativo para aplicar.</p>
+  <button type="button" class="btn" id="avInstall" hidden>Instalar aplicativo</button>
+  <p><a href="recovery.html">Como instalar, recuperar ou remover</a> · <a href="online/">Acesso online</a></p>
+  <button type="button" class="btn" id="avUpdateCheck">Verificar atualização</button>
+  <button type="button" class="btn" id="avDiagnostics">Copiar diagnóstico</button>
+  <pre id="avDiagnosticOutput" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+</details><div id="app"></div><div id="sheet"></div><div id="toast"></div><div id="busy"></div>
 <input type="file" id="fileIn" accept="image/*" multiple hidden><input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 <script>
 /* ---------- Avaliação SMS · app instalado com modo offline ----------
@@ -457,6 +474,7 @@ const OFF = (function () {
     if (a && a.draft) st.atual = { t: a.t, titulo: a.draft.titulo || [a.draft.modulo && (SIG[a.draft.modulo] || ''), a.draft.unidade].filter(Boolean).join(' · ') || 'avaliação' };
     pintar(); if (st.pend.length) agendarSync(2500);
   }
+  window.AVSMS_DIAGNOSTICS = () => ({pending:st.pend.length});
   return { run, local, aposGuardar, homeHtml, iniciar, sincronizar, st, _db: db };
 })();
 
@@ -1424,11 +1442,114 @@ document.addEventListener('change',e=>{const t=e.target;if(!S.draft||!t.dataset|
   const x=kitGet(t.dataset.kq);if(x.v!=='NA'){const a=kitAuto(x);if(a)x.v=a;}render(true);});
 window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.returnValue='';}});
 
+</script>
+<script>
+(() => {
+  'use strict';
+  const VERSION = '2026.12.04';
+  const panel = () => document.getElementById('avBoot');
+  let ready = false;
+  let promptEvent;
+  let workerRegistration;
+  const timer = setTimeout(() => fail('O carregamento demorou mais que o esperado.'), 23000);
+
+  function fail(message) {
+    if (ready || !panel()) return;
+    panel().hidden = false;
+    document.getElementById('avBootStatus').textContent = message;
+    document.getElementById('avBootRecovery').hidden = false;
+  }
+
+  window.addEventListener('error', event => {
+    if (event instanceof ErrorEvent) fail('O aplicativo não conseguiu carregar todos os componentes.');
+  });
+  window.addEventListener('unhandledrejection', () => fail('Não foi possível concluir a inicialização.'));
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    promptEvent = event;
+    document.getElementById('avInstall').hidden = false;
+    document.getElementById('avManual').open = true;
+  });
+  window.addEventListener('appinstalled', () => {
+    promptEvent = undefined;
+    document.getElementById('avInstall').hidden = true;
+  });
+
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('avInstall').addEventListener('click', async event => {
+      if (!promptEvent) return;
+      const prompt = promptEvent;
+      promptEvent = undefined;
+      event.currentTarget.hidden = true;
+      try { await prompt.prompt(); }
+      catch { document.getElementById('avManual').open = true; }
+    });
+    document.getElementById('avVersion').textContent = VERSION;
+    if (!('serviceWorker' in navigator)) {
+      document.getElementById('avLocalStatus').textContent = 'Este navegador não disponibiliza o serviço de abertura offline.';
+      return;
+    }
+    navigator.serviceWorker.register('sw.js').then(registration => {
+      workerRegistration = registration;
+      const announce = () => {
+        if (registration.waiting && navigator.serviceWorker.controller) {
+          document.getElementById('avUpdate').hidden = false;
+        }
+      };
+      announce();
+      registration.addEventListener('updatefound', () => {
+        const installing = registration.installing;
+        installing?.addEventListener('statechange', announce);
+      });
+    }).catch(() => {
+      document.getElementById('avLocalStatus').textContent = 'O modo offline não pôde ser preparado. O acesso online continua disponível.';
+    });
+    document.getElementById('avUpdateCheck').addEventListener('click', async () => {
+      const message = document.getElementById('avLocalStatus');
+      try {
+        if (!workerRegistration) throw new Error();
+        await workerRegistration.update();
+        message.textContent = workerRegistration.waiting
+          ? 'Atualização pronta. Salve o formulário e feche todas as janelas do aplicativo para aplicar.'
+          : 'Verificação concluída. Se houver atualização, ela será aplicada depois de fechar as janelas.';
+      } catch { message.textContent = 'Não foi possível verificar atualizações neste momento.'; }
+    });
+    document.getElementById('avDiagnostics').addEventListener('click', async () => {
+      const auth = window.AVSMS_DIAGNOSTICS?.() || {};
+      let installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+      const lines = [
+        'Avaliação SMS BP ' + VERSION,
+        'Navegador: ' + navigator.userAgent,
+        'Modo: ' + (installed ? 'instalado' : 'navegador'),
+        'Conexão: ' + (navigator.onLine ? 'disponível no aparelho' : 'offline'),
+        'API: ' + (auth.api || 'ainda não verificada'),
+        'Service Worker: ' + (navigator.serviceWorker?.controller ? 'controlando a página' : workerRegistration ? 'registrado' : 'indisponível'),
+        'IndexedDB: ' + (auth.storage || ('indexedDB' in window ? 'disponível, ainda não verificado' : 'indisponível')),
+        'Fila da sessão: ' + (auth.pending ?? 'ainda não disponível'),
+        'PDF personalizado: ' + (typeof window.AVSMS_REPORTS?.open === 'function' ? 'carregado' : 'ainda não disponível')
+      ];
+      document.getElementById('avDiagnosticOutput').textContent = lines.join('\n');
+      try { await navigator.clipboard.writeText(lines.join('\n')); } catch {}
+    });
+  });
+
+  window.AVSMS_BOOT = {
+    ready() {
+      ready = true;
+      clearTimeout(timer);
+      if (panel()) panel().hidden = true;
+    },
+    fail
+  };
+})();
+
+</script>
+<script>
 (async function(){
   busy('Carregando…');
   try{S.cfg=await run('appIniciar');S.lista=await run('appListar');await OFF.iniciar();render();}
   catch(e){if(!TK_URL&&navigator.onLine&&!/Sem internet/.test(e.message)){try{localStorage.removeItem('avsms_tk');}catch(_){}}$('#app').innerHTML=`<header class="hdr"><div class="b1"></div><div class="b2"></div><img class="logo rel" src="${LOGO_W}" alt="Braserv"></header><div class="fatal"><b class="h" style="font-size:20px">${TK?'Acesso não liberado':'Entrar no app'}</b><span>${esc(TK?e.message:'Entre com seu e-mail e PIN, ou pelo seu link pessoal.')}</span>${vPinLogin()}<ol style="margin:6px 0 0 18px;padding:0;line-height:1.55;font-size:13.5px"><li style="list-style:none;margin-left:-18px"><b>Já tem o link?</b> Cole aqui: <input class="inp" id="offLink" placeholder="Cole o link pessoal" style="margin:6px 0"><button class="btn" onclick="var v=document.getElementById('offLink').value,m=v.match(/u=([\w-]{4,64})/);if(m){localStorage.setItem('avsms_tk',m[1]);location.reload();}else alert('Link inválido: ele termina com u= e um código.');">Entrar</button></li><li>Ou abra o <b>link pessoal</b> que você recebeu por e-mail ou WhatsApp. Ele termina com <b>?u=</b> seguido de um código.</li><li>Depois de abrir uma vez, o app lembra do seu acesso neste aparelho e pode virar atalho na tela inicial.</li><li>Se o link não abrir, peça um novo ao coordenador (Florencio Neto) pela Central de acessos do SMS Integra.</li></ol><button type="button" class="btn p" style="margin-top:14px" onclick="location.reload()">Tentar de novo</button></div>`;}
-  finally{busy('');}
+  finally{busy('');if(document.getElementById('app').hasChildNodes())window.AVSMS_BOOT?.ready();}
 })();
 </script>
 <script>
@@ -1446,7 +1567,7 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
   document.addEventListener('DOMContentLoaded',bar);
 })();
 </script>
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script>
+
 <style>
 #avReport{max-width:min(720px,calc(100% - 32px));max-height:calc(100% - 24px);border:1px solid #dce2ef;border-radius:12px;padding:18px;color:#17254a;background:#fff;overflow:auto;width:100%}#avReport::backdrop{background:#141c35a0}
 #avReport label{display:block;padding:5px 0;overflow-wrap:anywhere}#avReport input:not([type=checkbox]),#avReport select,#avReport button{font:inherit;padding:8px;margin:4px;border:1px solid #a8b6cb;border-radius:7px}#avReport input:not([type=checkbox]){max-width:calc(100% - 8px);width:100%}#avReport summary{font-weight:700;padding:8px 0;cursor:pointer}#avReport button{color:#293684;background:#eff3fa}#avReport button:disabled{opacity:.55}

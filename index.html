@@ -291,7 +291,7 @@ const OFF = (function () {
           fn === 'appInspUltima' || fn === 'appKitUltimo' ? 'Sem internet: a última inspeção desta unidade não está guardada no celular.' : SO_ONLINE);
       }
     }
-    try { return await rpc(fn, a, '', fn === 'appGerarPdf' || fn === 'appRevisar' ? 120000 : 60000); }
+    try { return await rpc(fn, a, '', ['appGerarPdf','appGerarPdfParcial','appRevisar'].includes(fn) ? 120000 : 60000); }
     catch (e) { if (e instanceof Rede) { setOnline(false); throw new Error(SO_ONLINE); } throw e; }
   }
   async function listar() {
@@ -732,10 +732,10 @@ function vDetail(){
   else if(r.revisa)acts=`<button class="btn" data-a="devolver">Devolver</button><button class="btn p" data-a="validar">Validar e assinar</button>`;
   else acts=`<button class="btn p" data-a="pdf">${r.status==='VALIDADO'?'Gerar PDF':'Gerar minuta em PDF'}</button>`;
   const fotos=md?md.fotos:(a.fotos||[]).map(f=>({id:f.id,src:'',item:f.item||''}));
-  return `<div class="top"><button class="back" data-a="home" aria-label="Voltar">‹</button><div class="grow"><div class="ttl">Registro</div><div class="muted sm">${esc(r.id.slice(0,8).toUpperCase())} · v${r.versao}</div></div><img class="logo-interna" src="${LOGO_B}" alt="Braserv"><button class="tbtn" data-a="pdf">PDF</button></div>
+  return `<div class="top"><button class="back" data-a="home" aria-label="Voltar">‹</button><div class="grow"><div class="ttl">Registro</div><div class="muted sm">${esc(r.id.slice(0,8).toUpperCase())} · v${r.versao}</div></div><img class="logo-interna" src="${LOGO_B}" alt="Braserv"><button class="tbtn" data-a="pdf">PDF completo</button></div>
   <main>
     <div class="col10"><div class="row" style="flex-wrap:wrap"><span class="badge">${SIG[r.modulo]}</span>${stBadge(r.status)}<span class="muted" style="font-size:13px">${esc(m.nome)}</span></div>
-    <h1 class="h" style="margin:0;font-size:24px;line-height:1.2">${esc(r.titulo)}</h1></div>
+    <h1 class="h" style="margin:0;font-size:24px;line-height:1.2">${esc(r.titulo)}</h1><div><button class="btn" data-a="pdfParcial">PDF personalizado</button></div></div>
     <div class="meta">${[['Responsável',a.nome||r.criadoPor],['Matrícula',a.matricula||'—'],['Unidade',r.unidade],['Data',fmtD(r.data)],['Regional',r.regional],['Atualizado',fmtDT(r.atualizadoEm)]].map(x=>`<div><small>${x[0]}</small><span>${esc(x[1])}</span></div>`).join('')}</div>
     ${S.pdf&&S.pdf.id===r.id?(S.pdf.erro?`<div class="note o"><b>PDF não gerado</b>${esc(S.pdf.erro)}</div>`:`<div class="note l"><b>PDF salvo no Drive</b>${esc(S.pdf.nome)}<a class="btn p" style="margin-top:10px" data-a="pdf" role="button">Baixar PDF</a></div>`):''}
     ${a.revisaoFotos?`<div class="note b"><b>${esc(FOTO_STATUS[a.revisaoFotos.status])}</b>${esc(a.revisaoFotos.destino)}${a.revisaoFotos.motivo?`<p>${esc(a.revisaoFotos.motivo)}</p>`:''}</div>`:''}
@@ -1114,6 +1114,21 @@ const A={
       baixar(f.nome,'image/jpeg',f.base64);
     } catch(e) {toast(e.message);}
   },
+  pdfParcial:async()=>{
+    if(!S.rec) return;
+    const id=S.rec.id;
+    try {
+      const opcoes=await call('Carregando tópicos…','appOpcoesPdf',id);
+      if(!Array.isArray(opcoes?.grupos)||!Array.isArray(opcoes?.fotos))
+        throw new Error('A seleção de conteúdo ainda não está disponível neste servidor.');
+      if(!opcoes.grupos.length&&!opcoes.fotos.length)
+        throw new Error('Nenhum conteúdo disponível para um PDF personalizado.');
+      window.AVSMS_REPORTS.open(opcoes,async selecao=>{
+        const r=await call('Preparando PDF…','appGerarPdfParcial',id,selecao);
+        baixar(r.nome,'application/pdf',r.base64);
+      });
+    } catch(e) {toast(e.message === 'Função não disponível no app.' ? 'A seleção de conteúdo ainda não está disponível neste servidor.' : e.message);}
+  },
   pdf:async()=>{
     try{const r=await call('Preparando PDF…','appGerarPdf',S.rec.id);S.pdf={id:S.rec.id,nome:r.nome};render(true);baixar(r.nome,'application/pdf',r.base64);}
     catch(e){S.pdf={id:S.rec.id,erro:e.message};render(true);}
@@ -1432,5 +1447,117 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
 })();
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script>
+<style>
+#avReport{max-width:min(720px,calc(100% - 32px));max-height:calc(100% - 24px);border:1px solid #dce2ef;border-radius:12px;padding:18px;color:#17254a;background:#fff;overflow:auto;width:100%}#avReport::backdrop{background:#141c35a0}
+#avReport label{display:block;padding:5px 0;overflow-wrap:anywhere}#avReport input:not([type=checkbox]),#avReport select,#avReport button{font:inherit;padding:8px;margin:4px;border:1px solid #a8b6cb;border-radius:7px}#avReport input:not([type=checkbox]){max-width:calc(100% - 8px);width:100%}#avReport summary{font-weight:700;padding:8px 0;cursor:pointer}#avReport button{color:#293684;background:#eff3fa}#avReport button:disabled{opacity:.55}
+</style>
+<script>
+(function (root) {
+  function el(tag, text, attrs = {}) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    return node;
+  }
+
+  function open(catalogo, emitir) {
+    document.getElementById('avReport')?.remove();
+    const dialog = el('dialog', '', { id: 'avReport', 'aria-labelledby': 'avReportTitle' });
+    const lista = el('div', '');
+    const fotos = el('fieldset', '');
+    fotos.append(el('legend', 'Evidências e fotografias'));
+    const mensagem = el('p', '', { role: 'status' });
+    const botoes = [];
+    const caixas = new Map();
+    const caixasFoto = [];
+    const conferir = el('button', 'Conferir seleção', { type: 'button' });
+    const gerar = el('button', 'Gerar PDF personalizado', { type: 'button', disabled: '' });
+    const voltar = el('button', 'Voltar ao registro', { type: 'button' });
+    const resumo = el('section', '', { hidden: '' });
+    let selecao = null;
+
+    function atualizar() {
+      for (const { caixa, foto } of caixasFoto) {
+        caixa.disabled = !!foto.requisito && !caixas.get(foto.requisito)?.checked;
+        if (caixa.disabled) caixa.checked = false;
+      }
+      for (const { total, filhos } of botoes) {
+        const n = filhos.filter(c => c.checked).length;
+        total.checked = n === filhos.length;
+        total.indeterminate = n > 0 && n < filhos.length;
+      }
+      mensagem.textContent = '';
+      resumo.hidden = true;
+      gerar.disabled = true;
+      selecao = null;
+    }
+
+    function campo(titulo, destino) {
+      const label = el('label', '');
+      const caixa = el('input', '', { type: 'checkbox' });
+      caixa.addEventListener('change', atualizar);
+      label.append(caixa, document.createTextNode(' ' + titulo));
+      destino.append(label);
+      return caixa;
+    }
+
+    for (const grupo of catalogo.grupos) {
+      const secao = el('fieldset', '');
+      secao.append(el('legend', grupo.titulo));
+      const total = campo('Selecionar todo o tópico ' + grupo.titulo, secao);
+      const filhos = grupo.itens.map(item => {
+        const caixa = campo(item.titulo, secao);
+        caixas.set(item.id, caixa);
+        return caixa;
+      });
+      botoes.push({ total, filhos });
+      // A marcação do tópico deve ser aplicada antes de normalizar o estado.
+      total.addEventListener('input', () => filhos.forEach(c => { c.checked = total.checked; }));
+      lista.append(secao);
+    }
+    for (const foto of catalogo.fotos) caixasFoto.push({ foto, caixa: campo(foto.titulo, fotos) });
+    fotos.hidden = !caixasFoto.length;
+
+    function marcarTodos(marcar) {
+      for (const caixa of caixas.values()) caixa.checked = marcar;
+      if (!marcar) for (const { caixa } of caixasFoto) caixa.checked = false;
+      atualizar();
+    }
+    const marcar = el('button', 'Selecionar todos os tópicos', { type: 'button' });
+    const limpar = el('button', 'Desmarcar todos', { type: 'button' });
+    marcar.onclick = () => marcarTodos(true);
+    limpar.onclick = () => marcarTodos(false);
+    conferir.onclick = () => {
+      const itens = catalogo.grupos.flatMap(grupo => grupo.itens.filter(i => caixas.get(i.id)?.checked));
+      const evidencias = caixasFoto.filter(f => f.caixa.checked).map(f => f.foto);
+      if (!itens.length && !evidencias.length) {
+        mensagem.textContent = 'Selecione pelo menos um requisito ou uma fotografia.';
+        return;
+      }
+      selecao = { modo: 'parcial', versao: catalogo.versao, itens: itens.map(i => i.id), fotos: evidencias.map(i => i.id) };
+      resumo.replaceChildren(el('h3', 'Conteúdo selecionado'), ...[...itens, ...evidencias].map(i => el('p', i.titulo)));
+      resumo.hidden = false;
+      gerar.disabled = false;
+    };
+    gerar.onclick = async () => {
+      if (!selecao) return;
+      gerar.disabled = true;
+      try { await emitir(selecao); dialog.close(); }
+      catch (error) { mensagem.textContent = error.message; gerar.disabled = !selecao; }
+    };
+    voltar.onclick = () => dialog.close();
+    dialog.addEventListener('close', () => dialog.remove(), { once: true });
+    dialog.append(el('h2', 'PDF personalizado', { id: 'avReportTitle' }),
+      el('p', 'Selecione o conteúdo que sairá no modelo institucional.'), marcar, limpar,
+      lista, fotos, mensagem, resumo, conferir, gerar, voltar);
+    document.body.append(dialog);
+    atualizar();
+    dialog.showModal();
+  }
+
+  root.AVSMS_REPORTS = { open };
+})(window);
+
+</script>
 </body>
 </html>

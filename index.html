@@ -1,12 +1,18 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#293684">
+<script src="modules/boot.js"></script>
+<script defer src="modules/jspdf.umd.min.js"></script>
+<script defer src="modules/reports.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Avaliação SMS BP</title>
 <style>
 #offbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 6px);z-index:60;font:600 12.5px Montserrat,Arial,sans-serif;border-radius:999px;padding:6px 12px;display:flex;align-items:center;gap:6px;box-shadow:0 2px 10px rgba(0,0,0,.15);max-width:94vw;white-space:nowrap}
@@ -215,9 +221,31 @@ body.avb-on main{padding-bottom:92px}
 .tab.on{color:var(--navy);border-bottom-color:var(--ora)}.tab.err{color:#A61B1B}
 .tg2.g{background:#EEF1D7;color:#3F4A06}
 </style>
+<style>
+[hidden]{display:none!important}
+#avReport{max-width:min(720px,calc(100% - 32px));max-height:calc(100% - 24px);border:1px solid #dce2ef;border-radius:12px;padding:18px;color:#17254a;background:#fff;overflow:auto;width:100%}#avReport::backdrop{background:#141c35a0}
+#avReport label{display:block;padding:5px 0;overflow-wrap:anywhere}#avReport input:not([type=checkbox]),#avReport select,#avReport button{font:inherit;padding:8px;margin:4px;border:1px solid #a8b6cb;border-radius:7px}#avReport input:not([type=checkbox]){max-width:calc(100% - 8px);width:100%}#avReport summary{font-weight:700;padding:8px 0;cursor:pointer}#avReport button{color:#293684;background:#eff3fa}#avReport button:disabled{opacity:.55}
+</style>
 </head>
 <body>
-<div id="app"></div><div id="sheet"></div><div id="toast"></div><div id="busy"></div>
+<section id="avBoot" role="status" style="margin:20px auto;max-width:620px;padding:18px;background:white;color:#293684;border-radius:12px">
+  <img src="apple-touch-icon.png" alt="BRASERV" width="64" height="64">
+  <h1>Avaliação SMS BP</h1>
+  <p id="avBootStatus">Preparando o aplicativo…</p>
+  <div id="avBootRecovery" hidden><button type="button" class="btn" onclick="location.reload()">Tentar novamente</button> <a href="recovery.html">Recuperar acesso</a> · <a href="online/">Abrir online</a></div>
+  <noscript><p>Ative o JavaScript para usar o aplicativo ou <a href="recovery.html">consulte a recuperação</a>.</p></noscript>
+</section>
+<div id="app"></div>
+<details id="avManual" style="margin:14px auto;padding:10px 14px;max-width:680px;background:white;border-radius:10px;color:#293684">
+  <summary>Instalação e suporte · <span id="avVersion"></span></summary>
+  <p id="avLocalStatus"></p>
+  <p id="avUpdate" hidden>Atualização disponível. Salve o que estiver preenchendo e feche todas as janelas do aplicativo para aplicar.</p>
+  <button type="button" class="btn" id="avInstall" hidden>Instalar aplicativo</button>
+  <p><a href="recovery.html">Como instalar, recuperar ou remover</a> · <a href="online/">Acesso online</a></p>
+  <button type="button" class="btn" id="avUpdateCheck">Verificar atualização</button>
+  <button type="button" class="btn" id="avDiagnostics">Copiar diagnóstico</button>
+  <pre id="avDiagnosticOutput" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+</details><div id="sheet"></div><div id="toast"></div><div id="busy"></div>
 <input type="file" id="fileIn" accept="image/*" multiple hidden><input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 <script>
 /* ---------- Avaliação SMS · app instalado com modo offline ----------
@@ -230,16 +258,25 @@ const OFF = (function () {
   const LEITURA = ['appIniciar', 'appListar', 'appAbrir', 'appMidia', 'appInspUltima', 'appKitUltimo', 'appRevisoresListar',
     'appAdminListar', 'appEmailsListar', 'appAdminVersao', 'appListarValidacoesFotos', 'appVerValidacaoFotos'];
   const SO_ONLINE = 'Sem internet: esta ação precisa de conexão. O que você preencher pode ser guardado e enviado depois.';
-  let dbp = null, syncing = false, ultimoErro = '';
+  let dbp = null, syncing = false, owner = '', principalConfirmed = false;
   const st = { pend: [], online: navigator.onLine, enviando: false, atual: null };
+  let apiStatus = 'ainda não verificada', dbStatus = 'ainda não verificado';
+  window.AVSMS_DIAGNOSTICS = () => ({api: apiStatus, storage: dbStatus, pending: st.pend.length});
 
   /* ---------- IndexedDB ---------- */
+  async function fingerprint(value) {
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+    return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+  }
   function db() {
+    if (!owner) return Promise.reject(new Error('Sessão local ainda não verificada.'));
     if (dbp) return dbp;
     dbp = new Promise((ok, fail) => {
-      const r = indexedDB.open('avsms_off', 1);
+      const r = indexedDB.open('avsms_off_hml2_' + owner, 1);
       r.onupgradeneeded = () => { const d = r.result; ['cache', 'fila', 'fotos', 'meta'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }); };
-      r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error);
+      r.onsuccess = () => { dbStatus = 'disponível'; ok(r.result); };
+      r.onerror = () => { dbStatus = 'erro de abertura'; fail(r.error); };
+      r.onblocked = () => { dbStatus = 'bloqueado por outra janela'; fail(new Error('Feche as outras janelas e tente novamente.')); };
     });
     return dbp;
   }
@@ -256,6 +293,29 @@ const OFF = (function () {
   const ckey = (fn, a) => fn + '|' + JSON.stringify(a || []);
   const clone = (o) => JSON.parse(JSON.stringify(o));
 
+  async function carregarIdentidade() {
+    if (owner || !TK) return;
+    const key = 'avsms_owner_' + await fingerprint(TK);
+    try { const saved = localStorage.getItem(key) || ''; if (/^[a-f0-9]{64}$/.test(saved)) owner = saved; } catch {}
+  }
+
+  async function vincularIdentidade(config) {
+    const email = String(config?.email || '').trim().toLowerCase();
+    if (!email || !TK) throw new Rede('Identidade não confirmada pelo servidor');
+    const actual = await fingerprint(email);
+    if (owner !== actual) {
+      if (dbp) (await dbp.catch(() => null))?.close();
+      owner=actual; dbp=null;
+    }
+    principalConfirmed = true;
+    try { localStorage.setItem('avsms_owner_' + await fingerprint(TK), actual); } catch {}
+  }
+
+  function validarConfirmacao(r) {
+    if (!r || typeof r.id !== 'string' || !r.id || local(r.id)) throw new Rede('Servidor não confirmou o identificador do registro');
+    return r;
+  }
+
   /* ---------- transporte ---------- */
   class Rede extends Error {}
   async function rpc(fn, args, qid, ms) {
@@ -267,9 +327,11 @@ const OFF = (function () {
         body: JSON.stringify({ fn, tk: TK, args: args || [], qid: qid || '' }) });
       if (!r.ok) throw new Rede('HTTP ' + r.status);
       j = await r.json();
-    } catch (e) { throw (e instanceof Rede) ? e : new Rede(e && e.message || 'rede'); }
+    } catch (e) { apiStatus = 'sem resposta confirmada'; throw (e instanceof Rede) ? e : new Rede(e && e.message || 'rede'); }
     finally { clearTimeout(t); }
     setOnline(true);
+    apiStatus = 'respondeu';
+    if (!j || typeof j.ok !== 'boolean') throw new Rede('Resposta inesperada da API');
     if (!j.ok) throw new Error(j.erro || 'Erro no servidor.');
     return j.r;
   }
@@ -280,7 +342,15 @@ const OFF = (function () {
     if (fn === 'appSalvar') return salvar(a[0]);
     if (fn === 'appListar') return listar();
     if (LEITURA.includes(fn)) {
-      try { const r = await rpc(fn, a); put('cache', ckey(fn, a), { t: Date.now(), r }).catch(() => {}); if (fn === 'appIniciar') precarregar(); return r; }
+      if (fn === 'appIniciar') await carregarIdentidade();
+      try {
+        const r = await rpc(fn, a, '', fn === 'appIniciar' ? 18000 : 45000);
+        if (fn === 'appIniciar') await vincularIdentidade(r);
+        // A configuração é necessária para reabrir um aparelho previamente autorizado offline.
+        if (fn === 'appIniciar' || ['appAbrir', 'appMidia', 'appInspUltima', 'appKitUltimo'].includes(fn))
+          await put('cache', ckey(fn, a), { t: Date.now(), r }).catch(() => {});
+        return r;
+      }
       catch (e) {
         if (!(e instanceof Rede)) throw e;
         setOnline(false);
@@ -314,20 +384,21 @@ const OFF = (function () {
   }
   /* registro: tenta enviar; sem internet (ou com foto ainda no celular) vai para a fila */
   async function salvar(p) {
-    const d = (typeof S !== 'undefined' && S.draft) ? clone(S.draft) : null;
-    const qidAnt = d && d.__qid;
-    const qid = qidAnt || uid('Q-');
-    const temLocal = (p.app && p.app.fotos || []).some(x => /^LF-/.test(x.id));
-    if (navigator.onLine && !temLocal) {
-      try { const r = await rpc('appSalvar', [p], qid, 90000); if (qidAnt) await del('fila', qidAnt); await limparAtual(); atualizarPend(); return r; }
-      catch (e) { if (!(e instanceof Rede)) throw e; setOnline(false); }
-    }
+    const d = S.draft ? clone(S.draft) : null;
+    const qid = d?.__qid || uid('Q-');
     if (d) delete d.__qid;
-    await put('fila', qid, { qid, p, draft: d, t: Date.now(), titulo: p.titulo || '', modulo: p.modulo, unidade: p.unidade, data: p.data, enviar: p.enviar === true, erro: '', fotosMap: {} });
+    const former = await get('fila', qid);
+    const current = {
+      qid, p, draft:d, t:former?.t || Date.now(), titulo:p.titulo || '', modulo:p.modulo,
+      unidade:p.unidade, data:p.data, enviar:p.enviar === true, erro:'',
+      fotosMap:former?.fotosMap || {}, tentativas:former?.tentativas || 0, ultimoErro:''
+    };
+    // A mesma chave sobrevive a fechamento e a falhas entre o envio e a confirmação.
+    await put('fila', qid, current);
     await limparAtual();
     await atualizarPend();
     agendarSync();
-    return { id: 'L-' + qid, versao: p.versao || 0, status: 'LOCAL', local: true };
+    return {id:'L-' + qid,versao:p.versao || 0,status:'LOCAL',local:true};
   }
   function local(id) { return /^L-/.test(String(id || '')); }
   async function aposGuardar() {
@@ -340,13 +411,33 @@ const OFF = (function () {
   let tSync = null;
   function agendarSync(ms) { clearTimeout(tSync); tSync = setTimeout(sincronizar, ms == null ? 1500 : ms); }
   async function sincronizar(manual) {
-    if (syncing) return; if (!navigator.onLine) { if (manual) toast('Sem internet no momento. Os registros continuam guardados no celular.'); return; }
-    const fila = await atualizarPend(); if (!fila.length) return;
-    syncing = true; st.enviando = true; pintar(); let ok = 0, falhou = 0;
+    if (!owner || syncing) return;
+    syncing = true;
     try {
+      if (navigator.locks) {
+        await navigator.locks.request('avsms-sync-' + owner, {ifAvailable:true}, async lock => {
+          if (lock) await processarFila(manual);
+        });
+      } else await processarFila(manual);
+    } finally { syncing = false; }
+  }
+  async function processarFila(manual) {
+    if (!navigator.onLine) { if (manual) toast('Sem internet no momento. Os registros continuam guardados no celular.'); return; }
+    const fila = await atualizarPend(); if (!fila.length) return;
+    st.enviando = true; pintar(); let ok = 0, falhou = 0;
+    try {
+      if (!principalConfirmed) {
+        const oldOwner = owner;
+        try { await vincularIdentidade(await rpc('appIniciar', [], '', 18000)); }
+        catch (error) { if (manual) toast('Não foi possível confirmar a sessão. Registros continuam guardados.'); return; }
+        if (owner !== oldOwner) return;
+      }
       for (const it of fila) {
         if (it.erro && !manual) { falhou++; continue; }
         try {
+          it.tentativas = (it.tentativas || 0) + 1;
+          it.ultimaTentativa = Date.now();
+          await put('fila', it.qid, it);
           const p = clone(it.p);
           for (const f of (p.app && p.app.fotos || [])) {
             if (!/^LF-/.test(f.id)) continue;
@@ -359,16 +450,18 @@ const OFF = (function () {
             }
             f.id = m.id; f.mini = m.mini;
           }
-          const r = await rpc('appSalvar', [p], it.qid, 90000);
+          validarConfirmacao(await rpc('appSalvar', [p], it.qid, 90000));
           for (const k of Object.keys(it.fotosMap)) await del('fotos', k).catch(() => {});
           await del('fila', it.qid); ok++;
-          if (it.draft && it.draft.id === '' && r && r.id) it.idServidor = r.id;
         } catch (e) {
+          it.ultimoErro = e instanceof Rede ? 'Sem confirmação da API.' : (e.message || String(e));
+          if (!(e instanceof Rede)) it.erro = it.ultimoErro;
+          await put('fila', it.qid, it);
           if (e instanceof Rede) { setOnline(false); break; }
-          it.erro = e.message || String(e); await put('fila', it.qid, it); falhou++;
+          falhou++;
         }
       }
-    } finally { syncing = false; st.enviando = false; await atualizarPend(); }
+    } finally { st.enviando = false; await atualizarPend(); }
     if (ok) { toast(ok + ' registro(s) guardado(s) no celular enviado(s).'); if (S.screen === 'home') { try { S.lista = await listar(); render(true); } catch (e) {} } }
     else if (falhou && manual) toast('Há registro(s) com problema: toque em Editar para corrigir.');
   }
@@ -390,8 +483,9 @@ const OFF = (function () {
     try {
       if (typeof S === 'undefined') return;
       if (S.screen === 'form' && S.draft) {
-        const j = JSON.stringify(S.draft); if (j === ultimoJson) return; ultimoJson = j;
+        const j = JSON.stringify(S.draft); if (j === ultimoJson) return;
         await put('meta', 'atual', { draft: S.draft, t: Date.now() });
+        ultimoJson = j;
       }
     } catch (e) {}
   }
@@ -404,7 +498,6 @@ const OFF = (function () {
 
   /* ---------- pré-carga para uso offline ---------- */
   let preTs = 0;
-  function precarregar() {}
   async function precarregarRegistros(lista) {
     if (Date.now() - preTs < 120000) return; preTs = Date.now();
     try {
@@ -447,6 +540,7 @@ const OFF = (function () {
   }, true);
   window.addEventListener('online', () => { setOnline(true); agendarSync(1000); });
   window.addEventListener('offline', () => setOnline(false));
+  window.addEventListener('pagehide', autosalvar);
   setInterval(autosalvar, 4000);
   setInterval(() => { if (st.pend.length && navigator.onLine) sincronizar(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') autosalvar(); else if (st.pend.length) agendarSync(800); });
@@ -456,6 +550,12 @@ const OFF = (function () {
     const a = await get('meta', 'atual').catch(() => null);
     if (a && a.draft) st.atual = { t: a.t, titulo: a.draft.titulo || [a.draft.modulo && (SIG[a.draft.modulo] || ''), a.draft.unidade].filter(Boolean).join(' · ') || 'avaliação' };
     pintar(); if (st.pend.length) agendarSync(2500);
+    if (indexedDB.databases) indexedDB.databases().then(bases => {
+      if (bases.some(base => base.name === 'avsms_off')) {
+        const hint = document.getElementById('avLocalStatus');
+        if (hint) hint.textContent = 'Há dados de uma versão anterior neste navegador. Eles foram preservados e aguardam migração identificada.';
+      }
+    }).catch(() => {});
   }
   return { run, local, aposGuardar, homeHtml, iniciar, sincronizar, st, _db: db };
 })();
@@ -620,12 +720,28 @@ function v15(){
   <span class="muted sm">As fotos vão para a pasta restrita do Drive. Toque numa foto para removê-la.</span>${vNotaFotos()}</div>`;
 }
 /* Inspeção de meio ambiente: cada foto pode ser ligada a um item I/AP ou à avaliação preliminar (prefixo na legenda do ID-100). */
-function fotoRefs(){const dr=S.draft;if(!dr||dr.modulo!=='seguranca'||segF(dr.dados)!=='MA')return null;const sp=segSp(dr.dados),it=dr.dados.itens||{};
-  const l=[['','Geral (sem vínculo)'],['[Avaliação preliminar] ','Avaliação preliminar']];segIds(sp).filter(k=>it[k]&&segRuim(it[k].v)).forEach(k=>{const q=segItem(sp,k),n=(q.t.match(/^(\d+)/)||[])[1]||k;l.push(['[Item '+n+'] ','Item '+n+' ('+it[k].v+') · '+q.t.replace(/^\d+\s*·\s*/,'').slice(0,50)]);});return l;}
-function fotoRefSel(f,i){const R=fotoRefs();if(!R)return '';const m=String(f.item||'').match(/^\[(?:Item \d+|Avaliação preliminar)\] /),cur=m?m[0]:'';
-  return `<select class="inp" data-fr="${i}" aria-label="Vincular foto" style="min-height:40px;font-size:13px">${R.map(([v,l])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`).join('')}</select>`;}
+function fotoRefs(){
+  const dr=S.draft;if(!dr)return null;
+  const l=[['','Geral (sem vínculo)']];
+  if(dr.modulo==='seguranca'&&segF(dr.dados)==='MA'){
+    const sp=segSp(dr.dados),it=dr.dados.itens||{};
+    l.push(['[Avaliação preliminar] ','Avaliação preliminar']);
+    if(sp)segIds(sp).filter(k=>it[k]&&segRuim(it[k].v)).forEach(k=>{
+      const q=segItem(sp,k),n=(q.t.match(/^(\d+)/)||[])[1]||k;
+      l.push(['[Item '+n+'] ','Item '+n+' ('+it[k].v+') · '+q.t.replace(/^\d+\s*·\s*/,'').slice(0,50)]);
+    });
+  }
+  if(S.cfg.kit&&(dr.modulo==='kitamb'||(dr.modulo==='seguranca'&&segKitOn(dr.dados)))){
+    for(const [key,title] of S.cfg.kit.itens)l.push(['[Kit Ambiental '+key+'] ','Kit Ambiental · '+title]);
+  }
+  return l.length>1?l:null;
+}
+const FOTO_VINCULO=/^\[(?:Item [^\]]+|Avaliação preliminar|Kit Ambiental [^\]]+)\] /;
+function fotoRefSel(f,i){const R=fotoRefs();if(!R)return '';const m=String(f.item||'').match(FOTO_VINCULO),cur=m?m[0]:'';
+  const op=cur&&!R.some(([v])=>v===cur)?R.concat([[cur,'Vínculo anterior']]):R;
+  return `<select class="inp" data-fr="${i}" aria-label="Vincular foto" style="min-height:40px;font-size:13px">${op.map(([v,l])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`).join('')}</select>`;}
 document.addEventListener('change',e=>{const t=e.target;if(!S.draft||!t.dataset||t.dataset.fr==null)return;const f=S.draft.app.fotos[Number(t.dataset.fr)];if(!f)return;
-  f.item=(t.value+String(f.item||'').replace(/^\[(?:Item \d+|Avaliação preliminar)\] /,'')).slice(0,160);render(true);});
+  f.item=(t.value+String(f.item||'').replace(FOTO_VINCULO,'')).slice(0,160);render(true);});
 function vEvid(){
   const fs=S.draft.app.fotos;
   return `<h3 class="sec">Registro fotográfico · ID-100 Rev. 03</h3><span class="muted sm">Cada foto vira um item numerado do ID-100 (data do registro, responsável e base/locação vêm da ficha). Descreva o que a foto mostra.${S.draft.modulo==='fotografico'?' As fotos saem em pares lado a lado, na ordem lançada: para antes e depois, fotografe o antes e em seguida o depois.':''}</span>${vNotaFotos()}<div class="grid2">${fs.map((f,i)=>`<div class="phw"><div class="ph" style="${f.src?`background-image:url('${f.src}')`:''}"><button class="x" data-a="rmfoto" data-i="${i}" aria-label="Remover foto">×</button></div><b>ITEM ${String(i+1).padStart(2,'0')}</b>${fotoRefSel(f,i)}<input class="inp cap" data-fi="${i}" maxlength="160" placeholder="O que a foto mostra" value="${esc(f.item||'')}"></div>`).join('')}<div style="display:flex;flex-direction:column;gap:8px;aspect-ratio:1"><button class="add" style="aspect-ratio:auto;flex:1" data-a="addfoto"><span>📷</span>Tirar foto</button><button class="add" style="aspect-ratio:auto;min-height:48px;flex-direction:row;font-size:13px" data-a="addgal">+ Da galeria</button></div></div>`;
@@ -732,7 +848,7 @@ function vDetail(){
   else if(r.revisa)acts=`<button class="btn" data-a="devolver">Devolver</button><button class="btn p" data-a="validar">Validar e assinar</button>`;
   else acts=`<button class="btn p" data-a="pdf">${r.status==='VALIDADO'?'Gerar PDF':'Gerar minuta em PDF'}</button>`;
   const fotos=md?md.fotos:(a.fotos||[]).map(f=>({id:f.id,src:'',item:f.item||''}));
-  return `<div class="top"><button class="back" data-a="home" aria-label="Voltar">‹</button><div class="grow"><div class="ttl">Registro</div><div class="muted sm">${esc(r.id.slice(0,8).toUpperCase())} · v${r.versao}</div></div><img class="logo-interna" src="${LOGO_B}" alt="Braserv"><button class="tbtn" data-a="pdf">PDF</button></div>
+  return `<div class="top"><button class="back" data-a="home" aria-label="Voltar">‹</button><div class="grow"><div class="ttl">Registro</div><div class="muted sm">${esc(r.id.slice(0,8).toUpperCase())} · v${r.versao}</div></div><img class="logo-interna" src="${LOGO_B}" alt="Braserv"><button class="tbtn" data-a="pdf">PDF</button><button class="tbtn" data-a="pdfParcial">PDF personalizado</button></div>
   <main>
     <div class="col10"><div class="row" style="flex-wrap:wrap"><span class="badge">${SIG[r.modulo]}</span>${stBadge(r.status)}<span class="muted" style="font-size:13px">${esc(m.nome)}</span></div>
     <h1 class="h" style="margin:0;font-size:24px;line-height:1.2">${esc(r.titulo)}</h1></div>
@@ -1066,7 +1182,7 @@ const A={
   dvinc:d=>{const r=S.draft.dados.desvios[d.i];dvSet(d.i,{pessoas:Math.min(200,r.pessoas+1)});},
   dvcrit:d=>{const r=S.draft.dados.desvios[d.i];dvSet(d.i,{critico:!r.critico});},
   salvar:async()=>{
-    try{const r=await call('Salvando…','appSalvar',payload(false));S.errs=[];S.errKeys=[];toast('Salvo · versão '+r.versao);S.draft=null;await abrir(r.id);}
+    try{const r=await call('Salvando…','appSalvar',payload(false));S.errs=[];S.errKeys=[];S.draft=null;await abrir(r.id);}
     catch(e){S.errs=[e.message];S.errKeys=[];render();}
   },
   enviar:()=>{
@@ -1094,7 +1210,7 @@ const A={
     if(para==='autor'){
       S.draft.app.nome=nome;S.draft.app.matricula=mat;
       const p=payload(true);p.assinatura={png};
-      try{const r=await call('Enviando à revisão…','appSalvar',p);S.draft=null;toast('Enviado à revisão.');await abrir(r.id);}
+      try{const r=await call('Enviando à revisão…','appSalvar',p);S.draft=null;await abrir(r.id);}
       catch(e){S.errs=[e.message];S.errKeys=[];render();}
     } else {
       try{const r=await call('Validando e gerando PDF…','appRevisar',S.rec.id,S.rec.versao,'VALIDADO','',{png},nome,mat);
@@ -1113,6 +1229,10 @@ const A={
       const f=await call('Carregando foto…','appBaixarFoto',S.rec.id,d.id);
       baixar(f.nome,'image/jpeg',f.base64);
     } catch(e) {toast(e.message);}
+  },
+  pdfParcial:()=>{
+    if(!S.rec || !window.AVSMS_REPORTS?.open(S.rec,{...S.cfg,logo:LOGO_W},S.midia,dataRows(S.rec)))
+      toast('Nenhum requisito disponível para montar um PDF personalizado.');
   },
   pdf:async()=>{
     try{const r=await call('Preparando PDF…','appGerarPdf',S.rec.id);S.pdf={id:S.rec.id,nome:r.nome};render(true);baixar(r.nome,'application/pdf',r.base64);}
@@ -1411,9 +1531,11 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
 
 (async function(){
   busy('Carregando…');
-  try{S.cfg=await run('appIniciar');S.lista=await run('appListar');await OFF.iniciar();render();}
-  catch(e){if(!TK_URL&&navigator.onLine&&!/Sem internet/.test(e.message)){try{localStorage.removeItem('avsms_tk');}catch(_){}}$('#app').innerHTML=`<header class="hdr"><div class="b1"></div><div class="b2"></div><img class="logo rel" src="${LOGO_W}" alt="Braserv"></header><div class="fatal"><b class="h" style="font-size:20px">${TK?'Acesso não liberado':'Entrar no app'}</b><span>${esc(TK?e.message:'Entre com seu e-mail e PIN, ou pelo seu link pessoal.')}</span>${vPinLogin()}<ol style="margin:6px 0 0 18px;padding:0;line-height:1.55;font-size:13.5px"><li style="list-style:none;margin-left:-18px"><b>Já tem o link?</b> Cole aqui: <input class="inp" id="offLink" placeholder="Cole o link pessoal" style="margin:6px 0"><button class="btn" onclick="var v=document.getElementById('offLink').value,m=v.match(/u=([\w-]{4,64})/);if(m){localStorage.setItem('avsms_tk',m[1]);location.reload();}else alert('Link inválido: ele termina com u= e um código.');">Entrar</button></li><li>Ou abra o <b>link pessoal</b> que você recebeu por e-mail ou WhatsApp. Ele termina com <b>?u=</b> seguido de um código.</li><li>Depois de abrir uma vez, o app lembra do seu acesso neste aparelho e pode virar atalho na tela inicial.</li><li>Se o link não abrir, peça um novo ao coordenador (Florencio Neto) pela Central de acessos do SMS Integra.</li></ol><button type="button" class="btn p" style="margin-top:14px" onclick="location.reload()">Tentar de novo</button></div>`;}
-  finally{busy('');}
+  try{if(!TK)throw new Error('Entre com seu e-mail e PIN.');S.cfg=await run('appIniciar');await OFF.iniciar();render();
+      window.AVSMS_BOOT?.ready();
+      recarregar().then(()=>{if(S.screen==='home')render(true);});}
+  catch(e){$('#app').innerHTML=`<header class="hdr"><div class="b1"></div><div class="b2"></div><img class="logo rel" src="${LOGO_W}" alt="Braserv"></header><div class="fatal"><b class="h" style="font-size:20px">${TK?'Acesso não liberado':'Entrar no app'}</b><span>${esc(TK?e.message:'Entre com seu e-mail e PIN, ou pelo seu link pessoal.')}</span>${vPinLogin()}<ol style="margin:6px 0 0 18px;padding:0;line-height:1.55;font-size:13.5px"><li style="list-style:none;margin-left:-18px"><b>Já tem o link?</b> Cole aqui: <input class="inp" id="offLink" placeholder="Cole o link pessoal" style="margin:6px 0"><button class="btn" onclick="var v=document.getElementById('offLink').value,m=v.match(/u=([\w-]{4,64})/);if(m){localStorage.setItem('avsms_tk',m[1]);location.reload();}else alert('Link inválido: ele termina com u= e um código.');">Entrar</button></li><li>Ou abra o <b>link pessoal</b> que você recebeu por e-mail ou WhatsApp. Ele termina com <b>?u=</b> seguido de um código.</li><li>Depois de abrir uma vez, o app lembra do seu acesso neste aparelho e pode virar atalho na tela inicial.</li><li>Se o link não abrir, peça um novo ao coordenador (Florencio Neto) pela Central de acessos do SMS Integra.</li></ol><button type="button" class="btn p" style="margin-top:14px" onclick="location.reload()">Tentar de novo</button></div>`;}
+  finally{busy('');if($('#app').childElementCount)window.AVSMS_BOOT?.ready();else window.AVSMS_BOOT?.fail('Não foi possível abrir o aplicativo.');}
 })();
 </script>
 <script>
@@ -1431,6 +1553,6 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
   document.addEventListener('DOMContentLoaded',bar);
 })();
 </script>
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});</script>
+
 </body>
 </html>

@@ -1,36 +1,50 @@
-/* Avaliação SMS · service worker: guarda a tela do app no celular para abrir sem internet.
-   A API (script.google.com) nunca passa pelo cache: dados e envios são tratados pelo próprio app. */
-const V = 'avsms-bp-20261203';
-const SHELL = ['./', './index.html', './offline/', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k.startsWith('avsms-')).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
-self.addEventListener('fetch', e => {
-  const r = e.request, u = new URL(r.url);
-  if (r.method !== 'GET' || /script\.google(usercontent)?\.com$/.test(u.hostname)) return;
-  if (u.origin === location.origin) {
-    const base = new URL('./', self.location.href);
-    const online = new URL('online/', base).pathname;
-    if (u.pathname === online.slice(0, -1) || u.pathname.startsWith(online)) return;
-    const offline = new URL('offline/', base);
-    if ([offline.pathname.slice(0, -1), offline.pathname, new URL('index.html', offline).pathname].includes(u.pathname)) {
-      e.respondWith(fetch(r).catch(async () => (await caches.open(V)).match(offline.href)));
-      return;
+/* Cache restrito aos arquivos públicos da interface. IndexedDB e chamadas da API ficam fora deste worker. */
+const VERSION = 'avsms-2-hml-1';
+const BASE = new URL('./', self.location.href);
+const ASSETS = [
+  'index.html', 'offline/', 'recovery.html', 'manifest.webmanifest',
+  'icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png',
+  'apple-touch-icon.png', 'favicon.png', 'modules/boot.js',
+  'modules/reports.js', 'modules/jspdf.umd.min.js'
+];
+const files = new Map(ASSETS.map(path => {
+  const url = new URL(path, BASE);
+  return [url.pathname, url.href];
+}));
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(VERSION).then(cache =>
+    cache.addAll([...files.values()].map(url => new Request(url, {cache:'reload'})))));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const name of await caches.keys()) {
+      if (name !== VERSION && name.startsWith('avsms-')) await caches.delete(name);
     }
-    if ([base.pathname, new URL('index.html', base).pathname].includes(u.pathname)) {
-      // tela do app: tenta a versão nova (3 s), senão usa a guardada
-      e.respondWith((async () => {
-        const c = await caches.open(V);
-        try { const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 3000);
-          const n = await fetch('./index.html', { signal: ctl.signal, cache: 'no-store' }); clearTimeout(t);
-          if (n.ok) { c.put('./index.html', n.clone()); return n; } } catch (_) {}
-        return (await c.match('./index.html')) || (await c.match('./')) || Response.error();
-      })());
-      return;
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== BASE.origin) return;
+  let key = files.get(url.pathname);
+  if (request.mode === 'navigate' && url.pathname === BASE.pathname) key = files.get(new URL('index.html', BASE).pathname);
+  if (request.mode === 'navigate' && url.pathname === new URL('offline/index.html', BASE).pathname) key = files.get(new URL('offline/', BASE).pathname);
+  if (!key) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(VERSION);
+    const existing = await cache.match(key);
+    if (existing) return existing;
+    try {
+      const response = await fetch(key);
+      if (response.ok && response.type === 'basic' && response.url === key) await cache.put(key, response.clone());
+      return response;
+    } catch {
+      if (request.mode === 'navigate') return (await cache.match(new URL('recovery.html', BASE).href)) || Response.error();
+      return Response.error();
     }
-    e.respondWith(caches.match(r).then(x => x || fetch(r).then(n => { if (n.ok) caches.open(V).then(c => c.put(r, n.clone())); return n; })));
-    return;
-  }
-  if (/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) {
-    e.respondWith(caches.open('avsms-fontes').then(c => c.match(r).then(x => x || fetch(r).then(n => { c.put(r, n.clone()); return n; }).catch(() => x))));
-  }
+  })());
 });

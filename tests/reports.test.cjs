@@ -1,40 +1,73 @@
-const assert=require('node:assert/strict');
-const {test}=require('node:test');
-const {execFileSync}=require('node:child_process');
-const {mkdtempSync,writeFileSync,rmSync}=require('node:fs');
-const {join}=require('node:path');
-const {tmpdir}=require('node:os');
-const {sections,photoSelection,pdf}=require('../modules/reports.js');
-const {jsPDF}=require('../modules/jspdf.umd.min.js');
-const {config,record,media}=require('./fixture.cjs');
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const source = fs.readFileSync(path.join(__dirname, '../modules/pdf-selection.gs'), 'utf8');
+const registro = { id:'TESTE-REG-01', modulo:'seguranca', versao:2, status:'VALIDADO', dados:{} };
+const dados = {
+  seg: {
+    secoes:[{ t:'Segurança operacional', itens:[{t:'1 · Travas da sonda'}] }],
+    f3:{ secoes:[{ t:'Controle ambiental', itens:[{t:'8 · Resíduos'}] }] },
+    nc:['Anotação global'], conclusao:'Conclusão global'
+  },
+  kit:{ status:'Kit incompleto', faltas:['Barreira · Falta'], itens:[{t:'Manta',n:1},{t:'Barreira',n:2}] },
+  fotos:[
+    { n:'01', item:'[Kit Ambiental k01] Manta', src:'manta' },
+    { n:'02', item:'[Item 1] Travas', src:'travas' }
+  ],
+  linhas:[], desvios:[], assinaturas:[{ nome:'Assinatura de teste' }],
+  calculo:'Indicador original', status:'Validado', geradoEm:'hoje'
+};
+const context = {
+  appEntrar_: token=>token, avsmsEncontrar_:()=>registro,
+  avsmsPodeVer_: u=>u==='permitido',
+  avsmsKitLinhas_:()=>[{k:'k01'},{k:'k02'}],
+  appDocDados_:()=>dados,
+  avsmsPdfBlob_: (dados, nome)=>({ getBytes: () => ({dados,nome}) }),
+  Utilities: { base64Encode: x=>x }
+};
+vm.createContext(context);
+vm.runInContext(source,context);
 
-test('Kit Ambiental pode ser extraído da avaliação integral sem mudar os dados',()=>{
-  const before=JSON.stringify(record);
-  const original=sections(record,config,[]);
-  const kit=original.find(group=>group.id==='kit');
-  assert.ok(original.some(group=>group.id==='seg:seg-a'));
-  assert.deepEqual(kit.items.map(item=>item.id),['kit:abs','kit:bar','kit:lacre']);
-  assert.deepEqual(kit.items.slice(0,2).map(item=>item.result),['Conforme','Não conforme']);
-  assert.equal(JSON.stringify(record),before);
+function selecionar(itens,fotos,versao=2) {
+  return {modo:'parcial',versao,itens,fotos};
+}
+
+test('Kit Ambiental reutiliza o objeto do renderizador com a ordem, a assinatura e o status originais',()=>{
+  const original=JSON.stringify(dados);
+  const catalogo=context.appOpcoesPdf('permitido','TESTE-REG-01');
+  assert.deepEqual(Array.from(catalogo.grupos,g=>g.id),['seg:0','f3:0','kit']);
+  assert.equal(catalogo.fotos[0].requisito,'kit:0');
+  const pdf=context.appGerarPdfParcial('permitido','TESTE-REG-01',selecionar(['kit:1','kit:0'],['foto:0']));
+  const p=pdf.base64.dados;
+  assert.equal(p.seg,null);
+  assert.equal(p.checklist,undefined);
+  assert.deepEqual(p.kit.itens.map(x=>x.t),['Manta','Barreira']);
+  assert.deepEqual(p.fotos.map(x=>x.src),['manta']);
+  assert.strictEqual(p.assinaturas,dados.assinaturas);
+  assert.equal(p.status,dados.status);
+  assert.equal(p.kit.status,dados.kit.status);
+  assert.match(p.geradoEm,/ABRANGÊNCIA PARCIAL/);
+  assert.equal(pdf.nome,'AVSMS_seguranca_TESTE-REG-01_v2_PARCIAL.pdf');
+  assert.equal(JSON.stringify(dados),original);
 });
 
-test('Fotos de outros tópicos ficam fora e é possível selecionar uma só',()=>{
-  const kit=sections(record,config,[]).find(group=>group.id==='kit');
-  assert.deepEqual(photoSelection(record,media,kit.items,false).map(photo=>photo.id),['kit1','kit2']);
-  assert.deepEqual(photoSelection(record,media,[kit.items[1]],false).map(photo=>photo.id),['kit2']);
-  assert.deepEqual(photoSelection(record,null,kit.items,false),[]);
+test('Rejeita versões antigas, evidência alheia e acesso sem autorização',()=>{
+  assert.throws(()=>context.appGerarPdfParcial('permitido','id',selecionar(['kit:0'],[],1)),/avaliação mudou/);
+  assert.throws(()=>context.appGerarPdfParcial('permitido','id',selecionar(['kit:0'],['foto:1'])),/requisito associado/);
+  assert.throws(()=>context.appGerarPdfParcial('permitido','id',selecionar(['kit:0'],['foto:2'])),/indisponíveis/);
+  assert.throws(()=>context.appOpcoesPdf('outra','id'),/Registro não disponível/);
+  assert.throws(()=>context.appGerarPdfParcial('permitido','id',selecionar([],[])),/Selecione algum/);
 });
 
-test('Gera PDF real de um requisito e preserva versão, status e abrangência',()=>{
-  const kit=sections(record,config,[]).find(group=>group.id==='kit');
-  const out=pdf(jsPDF,record,{items:[{...kit.items[1],group:kit.label}],photos:photoSelection(record,media,[kit.items[1]],false),title:'Kit Ambiental',
-    portrait:false,photoCount:2,notes:true,captions:true,filters:'Não conforme',total:7},config);
-  const scratch=mkdtempSync(join(tmpdir(),'avs-report-'));
-  try {
-    const path=join(scratch,'kit.pdf');
-    writeFileSync(path,Buffer.from(out.output('arraybuffer')));
-    const text=execFileSync('pdftotext',[path,'-'],{encoding:'utf-8'});
-    for(const required of ['ABRANGÊNCIA PARCIAL','MINUTA','TESTE-REG-01','versão 2','Validado','Barreira de contenção','Reposição solicitada','Foto da barreira']) assert.match(text,new RegExp(required));
-    assert.doesNotMatch(text,/Manta absorvente|Travas da sonda|Foto da manta|Foto das travas/);
-  } finally { rmSync(scratch,{recursive:true,force:true}); }
+test('A projeção retém grupos aninhados, equipamentos, desvios e evidências conforme a modalidade',()=>{
+  const filtrar=(d,p)=>context.avsmsPdfSelecao_({...dados,seg:null,kit:null,fotos:[],...d},registro,p);
+  const ch={grupos:[{ sistema:'Sistema', comps:[{nome:'Motor', itens:[{t:'A'},{t:'B'}]}] }],assin:['Op']};
+  assert.deepEqual(filtrar({checklist:ch},selecionar(['pre:0:0:1'],[])).checklist.grupos[0].comps[0].itens,[{t:'B'}]);
+  const insp={itens:[{t:'Checklist'}],linhas:[{chave:'ID 1'},{chave:'ID 2'}]};
+  assert.deepEqual(filtrar({insp},selecionar(['insp:equipamentos:1'],[])).insp.linhas,[{chave:'ID 2'}]);
+  const des=[{cod:'A',descricao:'Sim'},{cod:'B',descricao:'Não'}];
+  assert.deepEqual(filtrar({desvios:des},selecionar(['desvios:1'],[])).desvios,[des[1]]);
+  assert.throws(()=>filtrar({rf:{},fotos:dados.fotos},selecionar(['rf:0'],[])),/fotografia liberada/);
 });

@@ -41,11 +41,18 @@ async function run(engine,options) {
     const received=[];
     const writes=[];
     let confirmWrite=false;
+    const pdfRequests=[];
+    const catalogo={versao:2,grupos:[
+      {titulo:'Segurança operacional',itens:[{id:'seg:0:0',titulo:'Travas da sonda'}]},
+      {titulo:'Kit Ambiental',itens:[{id:'kit:0',titulo:'Manta absorvente'},{id:'kit:1',titulo:'Barreira de contenção'}]}
+    ],fotos:[{id:'foto:0',titulo:'Evidência do kit',requisito:'kit:0'}]};
     await app.route('https://script.google.com/macros/**', async route=>{
       const p=route.request().postDataJSON();
       received.push(p.fn);
       if(p.fn==='appSalvar') writes.push(p.qid);
-      const payload={appSalvar:confirmWrite?{id:'CONFIRMADO-01'}:{},appIniciar:{...config,email:p.tk==='outra'?'outra@example.test':config.email},appListar:[record],appAbrir:record,appMidia:media}[p.fn];
+      if(['appGerarPdf','appGerarPdfParcial'].includes(p.fn)) pdfRequests.push(p);
+      const pdf={nome:'teste-institucional.pdf',base64:Buffer.from('%PDF-TESTE').toString('base64')};
+      const payload={appOpcoesPdf:catalogo,appGerarPdfParcial:pdf,appGerarPdf:pdf,appSalvar:confirmWrite?{id:'CONFIRMADO-01'}:{},appIniciar:{...config,email:p.tk==='outra'?'outra@example.test':config.email},appListar:[record],appAbrir:record,appMidia:media}[p.fn];
       await route.fulfill({status:200,headers:{'access-control-allow-origin':'*','content-type':'application/json'},body:JSON.stringify({ok:payload!==undefined,r:payload})});
     });
     const signed=await app.newPage();
@@ -53,36 +60,22 @@ async function run(engine,options) {
     await signed.goto(base+'#u=teste-avsms');
     await signed.getByText('Inspeção completa fictícia',{exact:true}).click();
     await signed.getByRole('button',{name:'PDF personalizado',exact:true}).click();
-    await signed.getByText('Meio Ambiente · Kit Ambiental',{exact:true}).locator('..').getByRole('button',{name:'Selecionar tópico'}).click();
-    await signed.getByRole('button',{name:'Pré-visualizar',exact:true}).click();
+    await signed.getByLabel('Selecionar todo o tópico Kit Ambiental').check();
+    await signed.getByLabel('Evidência do kit').check();
+    await signed.getByRole('button',{name:'Conferir seleção',exact:true}).click();
     assert.match(await signed.locator('#avReport section').innerText(),/Manta absorvente/);
     assert.doesNotMatch(await signed.locator('#avReport section').innerText(),/Travas da sonda/);
-    assert.equal(await signed.getByRole('button',{name:'Baixar PDF',exact:true}).isEnabled(),true);
-    await signed.getByRole('combobox',{name:'Filtrar por resultado'}).selectOption('Não conforme');
-    await signed.getByRole('button',{name:'Pré-visualizar',exact:true}).click();
-    assert.doesNotMatch(await signed.locator('#avReport section').innerText(),/Manta absorvente/);
-    assert.match(await signed.locator('#avReport section').innerText(),/Barreira de contenção/);
     const [partialDownload] = await Promise.all([
       signed.waitForEvent('download'),
-      signed.getByRole('button',{name:'Baixar PDF',exact:true}).click()
+      signed.getByRole('button',{name:'Gerar PDF personalizado',exact:true}).click()
     ]);
-    assert.equal(partialDownload.suggestedFilename(),'AVSMS_Parcial_TESTE-REG-01.pdf');
-    const pdf=await readFile(await partialDownload.path());
-    assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
-    await signed.getByRole('button',{name:'Voltar ao registro',exact:true}).click();
+    assert.equal(partialDownload.suggestedFilename(),'teste-institucional.pdf');
+    assert.deepEqual(pdfRequests[0].args,[record.id,{modo:'parcial',versao:2,itens:['kit:0','kit:1'],fotos:['foto:0']}]);
+    await Promise.all([signed.waitForEvent('download'),signed.locator('button[data-a=pdf]').first().click()]);
+    assert.deepEqual(pdfRequests[1].args,[record.id]);
 
     // Directly seed one synthetic pending record to exercise the production queue code.
     await app.setOffline(true);
-    await signed.getByRole('button',{name:'PDF personalizado',exact:true}).click();
-    await signed.getByText('Meio Ambiente · Kit Ambiental',{exact:true}).locator('..').getByRole('button',{name:'Selecionar tópico'}).click();
-    await signed.getByRole('button',{name:'Pré-visualizar',exact:true}).click();
-    const [offlineDownload] = await Promise.all([
-      signed.waitForEvent('download'),
-      signed.getByRole('button',{name:'Baixar PDF',exact:true}).click()
-    ]);
-    assert.equal(offlineDownload.suggestedFilename(),'AVSMS_Parcial_TESTE-REG-01.pdf');
-    await signed.getByRole('button',{name:'Voltar ao registro',exact:true}).click();
-
     await signed.evaluate(async ()=>{
       const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('autora@example.test'));
       const owner=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
@@ -113,7 +106,7 @@ async function run(engine,options) {
     assert.ok(received.includes('appIniciar')&&received.includes('appAbrir')&&received.includes('appMidia'));
     assert.deepEqual(errors,[]);
     await app.close();
-    console.log(engine.name()+': inicialização, retorno offline da interface, link pessoal fictício, consulta, PDF do Kit e repetição da mesma chave até a confirmação conferidos.');
+    console.log(engine.name()+': inicialização, retorno offline da interface, link pessoal fictício, consulta, seleção do Kit, contrato da emissão integral e fila conferidos.');
   } finally {await browser.close();}
 }
 

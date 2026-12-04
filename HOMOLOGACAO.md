@@ -4,7 +4,7 @@
 
 Base de produção inspecionada em 04/12/2026: `73d6f6dc9e382288865fe630426a5b6c7796cc43`. O aplicativo, `/online/` e `/offline/` responderam HTTP 200. A rota online apresenta o acesso corporativo Apps Script. A rota offline encaminha para o aplicativo instalável no mesmo domínio. Resposta HTTP dos endereços públicos não certifica o login corporativo.
 
-Na versão anterior, a interface começava vazia e falhas no carregamento do Service Worker podiam passar sem aviso. Essa lacuna foi corrigida na cópia de teste. A causa de cada ocorrência de tela preta em celulares reais continua por verificar. O código do Apps Script e a fonte de dados corporativa não estão neste repositório.
+Na versão anterior, a interface começava vazia e falhas no carregamento do Service Worker podiam passar sem aviso. Essa lacuna foi corrigida na cópia de teste. A causa de cada ocorrência de tela preta em celulares reais continua por verificar. O código do Apps Script e a fonte de dados corporativa ficam fora deste repositório. A inspeção do editor confirmou rotinas de autenticação, validação e emissão de PDF. Foi criada uma cópia privada do código do Apps Script no Drive corporativo. A cópia cobre o código do projeto e não representa backup da base de dados, propriedades nem implantações.
 
 ## Arquitetura e fluxos
 
@@ -86,7 +86,7 @@ flowchart TD
 
 ## Segurança e condições para ativação
 
-O Service Worker permite cache apenas dos recursos estáticos listados. A sessão não é registrada no diagnóstico e o código não adiciona PINs nem segredos ao repositório. O Apps Script continua responsável por confirmar permissões e retornos. É necessário examinar o servidor para verificar proteção de PINs, limitação de tentativas, revogação, segregação por regional e idempotência efetiva, incluindo confirmação perdida após gravação.
+O Service Worker permite cache apenas dos recursos estáticos listados. A sessão não é registrada no diagnóstico e o código não adiciona PINs nem segredos ao repositório. O Apps Script continua responsável por confirmar permissões e retornos. A leitura do código encontrou proteção do PIN por HMAC, limitação de tentativas por conta e registro de confirmações por identificador de envio. É preciso validar em uma cópia isolada o escopo por conta e operação dessas confirmações, a revogação, os controles por regional e a idempotência efetiva quando há interrupção após gravar.
 
 Dados legados da base local `avsms_off` foram preservados em sua base original. O sistema não os atribui automaticamente a uma conta. É necessária uma migração validada por titularidade antes de implantar em aparelhos com pendências legadas. Uma sessão offline previamente validada pode perder validade no servidor enquanto o aparelho estiver desconectado. IndexedDB pode ser removido pelo sistema operacional.
 
@@ -102,10 +102,48 @@ Ainda faltam avaliação direcionada autorizada, emissão oficial personalizada 
 | Recorte do Kit Ambiental, seleção de um requisito e fotografia vinculada, filtro de não conformidade e prévia | Aprovado em testes automatizados com dados fictícios. |
 | PDF gerado com foto selecionada e identificação de minuta parcial, origem, versão e aprovação | Aprovado com extração de texto do arquivo PDF. |
 | Exclusão de tópicos alheios ao recorte e preservação do registro de origem | Aprovado nos testes automatizados. |
+| Fila mantém a mesma chave após retorno incompleto e remove o item após confirmação | Aprovado com backend simulado em Chromium. |
 | Motor oficial integral, revisão, permissões reais, idempotência e confirmação após interrupção no servidor | Não executado com backend de homologação. |
 | Diretivas completas de composição, modelos, auditoria, compartilhamento, impressão e volume de fotos | Não executado. Vários recursos ainda pendentes. |
 | PDF offline em dispositivo físico, instalação, atualização e desinstalação assistida | Não executado em dispositivos físicos. |
 | WebKit automatizado | Não executado. Ambiente sem bibliotecas de sistema requeridas. |
+
+### Casos de PDF solicitados
+
+| Nº | Cenário | Resultado |
+|---:|---|---|
+| 1 | Emissão integral pelo modelo institucional | Não executado. |
+| 2 | Recorte exclusivo do Kit Ambiental | Aprovado com dados fictícios. |
+| 3 | Seleção de um requisito | Aprovado em teste automatizado do PDF. |
+| 4 | Seleção de múltiplos tópicos | Não executado. |
+| 5 | Exclusão de tópicos alheios | Aprovado por comparação da saída. |
+| 6 | Filtro de não conformidades | Aprovado em Chromium. |
+| 7 | Filtro de conformidades | Não executado. |
+| 8 | Filtro de pendências | Não executado. |
+| 9 | Seleção de foto específica | Aprovado em teste automatizado. |
+| 10 | Alteração de título pela interface | Não executado. |
+| 11 | Reordenação das seções | Não executado. Recurso pendente. |
+| 12 | Alteração de fotos por página | Não executado na interface. O exemplo usa duas por página. |
+| 13 | Emissão resumida | Não executado. |
+| 14 | Emissão detalhada | Aprovado para a minuta com requisitos, observações e fotografias. |
+| 15 | Prévia antes de emitir | Aprovado em Chromium. |
+| 16 | Indicadores parciais com metodologia institucional | Não executado. Recurso pendente. |
+| 17 | Indicadores globais da emissão integral | Não executado. |
+| 18 | Identificação de abrangência parcial | Aprovado no PDF de teste. |
+| 19 | Preservação da avaliação de origem | Aprovado em teste de não mutação. |
+| 20 | Emissão no Android | Não executado em aparelho físico. |
+| 21 | Emissão no iPhone | Não executado em aparelho físico. |
+| 22 | Emissão offline após abrir o registro | Aprovado em Chromium com dados fictícios. Reabertura em aparelhos físicos ainda pendente. |
+| 23 | Compartilhamento do arquivo | Não executado. |
+| 24 | Impressão | Não executado. |
+| 25 | Reutilização de modelo salvo | Não executado. Recurso pendente. |
+| 26 | Controle de acesso na emissão oficial | Não executado no servidor. |
+| 27 | Identificação de documento não oficial | Aprovado para a minuta, inclusive a partir de avaliação validada. |
+| 28 | Recuperação de configuração de emissão anterior | Não executado. Recurso pendente. |
+| 29 | Grandes volumes de fotografias | Não executado. |
+| 30 | Rastreabilidade do PDF | Origem, versão e status aprovados no teste. Registro oficial de emissão pendente. |
+
+O exemplo do Kit Ambiental usa avaliação e imagens demonstrativas. O modelo integral continua na ação original de emissão institucional. A saída dessa ação depende do backend.
 
 ### Compatibilidade
 

@@ -1,5 +1,11 @@
 # Avaliação SMS BP 2.0 — BRASERV | Gerência de SMS
 
+## Revisão do PDF institucional
+
+A seleção de conteúdo usa o catálogo da avaliação e entrega apenas os identificadores selecionados ao Apps Script. A emissão parcial passa pelo mesmo template Documento e pelo mesmo conversor do PDF completo. A marcação de abrangência parcial entra na linha de rodapé existente. Esta revisão substitui as referências históricas a PDF local e ao exemplo anterior.
+
+Os testes automatizados desta revisão verificam o recorte do Kit Ambiental, a ordem original, os vínculos de evidências, a preservação de dados e assinaturas, os controles de acesso e de versão e a chamada original de PDF integral. O teste de navegador usa uma API simulada. A emissão real e a equivalência visual devem ser verificadas contra o Apps Script de homologação antes da implantação.
+
 ## Estado de homologação
 
 Base de produção inspecionada em 04/12/2026: `73d6f6dc9e382288865fe630426a5b6c7796cc43`. O aplicativo, `/online/` e `/offline/` responderam HTTP 200. A rota online apresenta o acesso corporativo Apps Script. A rota offline encaminha para o aplicativo instalável no mesmo domínio. Resposta HTTP dos endereços públicos não certifica o login corporativo.
@@ -16,7 +22,7 @@ Na versão anterior, a interface começava vazia e falhas no carregamento do Ser
 | Avaliação | Formulários, identificadores, etapas e opções originais. Atalho de vínculo da evidência ao requisito do Kit Ambiental. |
 | Sincronização | Fila persistente com identificador estável, tentativa, erro e confirmação estruturada de recebimento. Execução em primeiro plano, no retorno da internet e sob solicitação. |
 | Revisão | Regras e ações originais de autor e revisor chamam o Apps Script. |
-| Relatórios | PDF integral pelo fluxo existente. Minuta PDF local com tópicos, requisitos, evidências, busca, situação, orientação, título, legendas, observações e prévia. |
+| Relatórios | PDF integral pelo fluxo existente. Seleção de tópicos, requisitos e evidências para emissão pelo modelo institucional no servidor. |
 
 ```mermaid
 flowchart TD
@@ -72,7 +78,7 @@ flowchart TD
   B -->|Integral| C["Emissão institucional existente"]
   B -->|Personalizado| D["Escolher requisitos, filtros e fotografias"]
   D --> E["Configurar e pré-visualizar"]
-  E --> F["Baixar minuta PDF local"]
+  E --> F["Baixar PDF institucional"]
 ```
 
 ## Instalação, recuperação e relatórios
@@ -81,7 +87,7 @@ flowchart TD
 - **iPhone e iPad.** Abrir pelo Safari, tocar em **Compartilhar**, escolher **Adicionar à Tela de Início** e, quando disponível, ativar **Abrir como app web**. Abrir pela tela inicial e fazer a preparação online com a própria conta. O armazenamento do aplicativo pode ser separado do Safari.
 - **Atualização e recuperação.** Abrir **Aplicativo e diagnóstico**, consultar pendências e versão e usar **Tentar novamente** ou **Atualizar**. A página independente `recovery.html` também oferece a rota corporativa online. Manter o dispositivo conectado até o recebimento confirmar.
 - **Desinstalação.** Consultar fila, sincronizar e aguardar confirmação. Remover pelo sistema operacional. No iPhone ou iPad, manter pressionado o ícone e verificar **Remover app** ou **Apagar marcador**. A ausência desse comando pode depender das restrições de Tempo de Uso ou gestão do aparelho. Nunca limpar dados do site com registros pendentes.
-- **Minuta do Kit Ambiental.** Abrir a avaliação original, escolher **PDF personalizado**, selecionar **Meio Ambiente · Kit Ambiental** e marcar os requisitos e fotos pertinentes. Conferir a prévia e baixar. Fotos antigas sem vínculo inequívoco continuam disponíveis no histórico, mas ficam fora de recortes por requisito. A avaliação integral conserva seu status e seu fluxo de emissão.
+- **Kit Ambiental.** Abrir a avaliação, escolher **PDF personalizado**, selecionar **Kit Ambiental** e marcar os requisitos e as fotos pertinentes. Conferir a seleção e gerar o PDF com conexão ao servidor. O PDF integral segue pelo botão original.
 - **Administração.** A versão de teste usa a configuração administrativa já existente. Novos controles de dispositivos, convites, modelos e auditoria dependem do backend de homologação.
 
 ## Segurança e condições para ativação
@@ -90,7 +96,7 @@ O Service Worker permite cache apenas dos recursos estáticos listados. A sessã
 
 Dados legados da base local `avsms_off` foram preservados em sua base original. O sistema não os atribui automaticamente a uma conta. É necessária uma migração validada por titularidade antes de implantar em aparelhos com pendências legadas. Uma sessão offline previamente validada pode perder validade no servidor enquanto o aparelho estiver desconectado. IndexedDB pode ser removido pelo sistema operacional.
 
-Ainda faltam avaliação direcionada autorizada, emissão oficial personalizada e sua trilha de auditoria, filtros e editor ampliados, indicadores baseados na metodologia oficial, configurações reutilizáveis, área administrativa nova e homologação com base corporativa isolada. O recorte local omite percentuais globais e é identificado como minuta, inclusive quando a avaliação original está validada.
+Ainda faltam avaliação direcionada autorizada, emissão oficial personalizada e sua trilha de auditoria, filtros e editor ampliados, indicadores baseados na metodologia oficial, configurações reutilizáveis, área administrativa nova e homologação com base corporativa isolada. O recorte é identificado no rodapé existente e mantém o status de validação da avaliação original.
 
 ## Matriz de testes
 
@@ -108,42 +114,16 @@ Ainda faltam avaliação direcionada autorizada, emissão oficial personalizada 
 | PDF offline em dispositivo físico, instalação, atualização e desinstalação assistida | Não executado em dispositivos físicos. |
 | WebKit automatizado | Não executado. Ambiente sem bibliotecas de sistema requeridas. |
 
-### Casos de PDF solicitados
+### Aceitação do PDF institucional
 
-| Nº | Cenário | Resultado |
-|---:|---|---|
-| 1 | Emissão integral pelo modelo institucional | Não executado. |
-| 2 | Recorte exclusivo do Kit Ambiental | Aprovado com dados fictícios. |
-| 3 | Seleção de um requisito | Aprovado em teste automatizado do PDF. |
-| 4 | Seleção de múltiplos tópicos | Não executado. |
-| 5 | Exclusão de tópicos alheios | Aprovado por comparação da saída. |
-| 6 | Filtro de não conformidades | Aprovado em Chromium. |
-| 7 | Filtro de conformidades | Não executado. |
-| 8 | Filtro de pendências | Não executado. |
-| 9 | Seleção de foto específica | Aprovado em teste automatizado. |
-| 10 | Alteração de título pela interface | Não executado. |
-| 11 | Reordenação das seções | Não executado. Recurso pendente. |
-| 12 | Alteração de fotos por página | Não executado na interface. O exemplo usa duas por página. |
-| 13 | Emissão resumida | Não executado. |
-| 14 | Emissão detalhada | Aprovado para a minuta com requisitos, observações e fotografias. |
-| 15 | Prévia antes de emitir | Aprovado em Chromium. |
-| 16 | Indicadores parciais com metodologia institucional | Não executado. Recurso pendente. |
-| 17 | Indicadores globais da emissão integral | Não executado. |
-| 18 | Identificação de abrangência parcial | Aprovado no PDF de teste. |
-| 19 | Preservação da avaliação de origem | Aprovado em teste de não mutação. |
-| 20 | Emissão no Android | Não executado em aparelho físico. |
-| 21 | Emissão no iPhone | Não executado em aparelho físico. |
-| 22 | Emissão offline após abrir o registro | Aprovado em Chromium com dados fictícios. Reabertura em aparelhos físicos ainda pendente. |
-| 23 | Compartilhamento do arquivo | Não executado. |
-| 24 | Impressão | Não executado. |
-| 25 | Reutilização de modelo salvo | Não executado. Recurso pendente. |
-| 26 | Controle de acesso na emissão oficial | Não executado no servidor. |
-| 27 | Identificação de documento não oficial | Aprovado para a minuta, inclusive a partir de avaliação validada. |
-| 28 | Recuperação de configuração de emissão anterior | Não executado. Recurso pendente. |
-| 29 | Grandes volumes de fotografias | Não executado. |
-| 30 | Rastreabilidade do PDF | Origem, versão e status aprovados no teste. Registro oficial de emissão pendente. |
-
-O exemplo do Kit Ambiental usa avaliação e imagens demonstrativas. O modelo integral continua na ação original de emissão institucional. A saída dessa ação depende do backend.
+| Caso | Verificação |
+|---|---|
+| PDF integral | Contrato de chamada verificado por automação. Comparação visual com emissão real pendente. |
+| Kit Ambiental | Recorte, ordem, evidência selecionada e assinatura verificados no objeto entregue ao renderizador. |
+| Outras modalidades | Projeções de checklist, inspeções por equipamento, desvios e relatório fotográfico verificadas em testes de unidade. |
+| Rodapé e paginação | O renderizador original recebe os blocos já filtrados e a indicação de abrangência no campo do rodapé existente. A conversão final requer homologação. |
+| Limites da seleção | Seleção vazia, versão desatualizada, evidência incompatível e falta de acesso testadas. |
+| Aparelhos físicos | Android, iPhone, iPad e computadores pendentes de homologação. |
 
 ### Compatibilidade
 
@@ -161,4 +141,4 @@ Em homologação, reverter apenas os commits da branch de teste se houver regres
 
 ## Arquivos
 
-`index.html`, `manifest.webmanifest`, `sw.js`, `recovery.html`, dois ícones maskable, `modules/boot.js`, `modules/reports.js`, jsPDF e licença MIT, testes em `tests/`.
+`index.html`, `manifest.webmanifest`, `sw.js`, `recovery.html`, dois ícones maskable, `modules/boot.js`, `modules/reports.js`, camada de seleção e integração em `modules/pdf-selection.gs` e `modules/aplicar-pdf-institucional.cjs`, testes em `tests/`.

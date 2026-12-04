@@ -1,11 +1,11 @@
 /* Cache restrito aos arquivos públicos da interface. IndexedDB e chamadas da API ficam fora deste worker. */
-const VERSION = 'avsms-2-hml-1';
+const VERSION = 'avsms-2-hml-2';
 const BASE = new URL('./', self.location.href);
 const ASSETS = [
   'index.html', 'offline/', 'recovery.html', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png',
   'apple-touch-icon.png', 'favicon.png', 'modules/boot.js',
-  'modules/reports.js', 'modules/jspdf.umd.min.js'
+  'modules/reports.js'
 ];
 const files = new Map(ASSETS.map(path => {
   const url = new URL(path, BASE);

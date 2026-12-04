@@ -5,7 +5,6 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#293684">
 <script src="modules/boot.js"></script>
-<script defer src="modules/jspdf.umd.min.js"></script>
 <script defer src="modules/reports.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -361,7 +360,7 @@ const OFF = (function () {
           fn === 'appInspUltima' || fn === 'appKitUltimo' ? 'Sem internet: a última inspeção desta unidade não está guardada no celular.' : SO_ONLINE);
       }
     }
-    try { return await rpc(fn, a, '', fn === 'appGerarPdf' || fn === 'appRevisar' ? 120000 : 60000); }
+    try { return await rpc(fn, a, '', ['appGerarPdf', 'appGerarPdfParcial', 'appRevisar'].includes(fn) ? 120000 : 60000); }
     catch (e) { if (e instanceof Rede) { setOnline(false); throw new Error(SO_ONLINE); } throw e; }
   }
   async function listar() {
@@ -1230,9 +1229,20 @@ const A={
       baixar(f.nome,'image/jpeg',f.base64);
     } catch(e) {toast(e.message);}
   },
-  pdfParcial:()=>{
-    if(!S.rec || !window.AVSMS_REPORTS?.open(S.rec,{...S.cfg,logo:LOGO_W},S.midia,dataRows(S.rec)))
-      toast('Nenhum requisito disponível para montar um PDF personalizado.');
+  pdfParcial:async()=>{
+    if(!S.rec) return;
+    const id=S.rec.id;
+    try {
+      const opcoes=await call('Carregando tópicos…','appOpcoesPdf',id);
+      if(!Array.isArray(opcoes?.grupos)||!Array.isArray(opcoes?.fotos))
+        throw new Error('A seleção de conteúdo ainda não está disponível neste servidor.');
+      if(!opcoes.grupos.length&&!opcoes.fotos.length)
+        throw new Error('Nenhum conteúdo disponível para um PDF personalizado.');
+      window.AVSMS_REPORTS.open(opcoes,async selecao=>{
+        const r=await call('Preparando PDF…','appGerarPdfParcial',id,selecao);
+        baixar(r.nome,'application/pdf',r.base64);
+      });
+    } catch(e) {toast(e.message === 'Função não disponível no app.' ? 'A seleção de conteúdo ainda não está disponível neste servidor.' : e.message);}
   },
   pdf:async()=>{
     try{const r=await call('Preparando PDF…','appGerarPdf',S.rec.id);S.pdf={id:S.rec.id,nome:r.nome};render(true);baixar(r.nome,'application/pdf',r.base64);}

@@ -248,7 +248,7 @@ const OFF = (function () {
     'appAdminListar', 'appEmailsListar', 'appAdminVersao', 'appListarValidacoesFotos', 'appVerValidacaoFotos'];
   const SO_ONLINE = 'Sem internet: esta ação precisa de conexão. O que você preencher pode ser guardado e enviado depois.';
   let dbp = null, syncing = false, ultimoErro = '';
-  const st = { pend: [], online: navigator.onLine, enviando: false, atual: null };
+  const st = { pend: [], online: navigator.onLine, enviando: false, atual: null, servidor: null, confirmadoEm: null, envioSemConfirmacao: false };
 
   /* ---------- IndexedDB ---------- */
   function db() {
@@ -269,6 +269,15 @@ const OFF = (function () {
   const put = (s, k, v) => tx(s, 'readwrite', o => o.put(v, k));
   const del = (s, k) => tx(s, 'readwrite', o => o.delete(k));
   const all = (s) => tx(s, 'readonly', o => o.getAll());
+  function confirmarRegistro(r) {
+    if (!r || typeof r.id !== 'string' || !r.id.trim() || local(r.id)) {
+      st.envioSemConfirmacao = true;
+      throw new Rede('Servidor não confirmou o recebimento do registro.');
+    }
+    st.envioSemConfirmacao = false;
+    st.confirmadoEm = Date.now();
+    return r;
+  }
   const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const ckey = (fn, a) => fn + '|' + JSON.stringify(a || []);
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -284,8 +293,13 @@ const OFF = (function () {
         body: JSON.stringify({ fn, tk: TK, args: args || [], qid: qid || '' }) });
       if (!r.ok) throw new Rede('HTTP ' + r.status);
       j = await r.json();
-    } catch (e) { throw (e instanceof Rede) ? e : new Rede(e && e.message || 'rede'); }
+    } catch (e) {
+      st.servidor = false;
+      setOnline(false);
+      throw (e instanceof Rede) ? e : new Rede(e && e.message || 'rede');
+    }
     finally { clearTimeout(t); }
+    st.servidor = true;
     setOnline(true);
     if (!j.ok) throw new Error(j.erro || 'Erro no servidor.');
     return j.r;
@@ -336,7 +350,7 @@ const OFF = (function () {
     const qid = qidAnt || uid('Q-');
     const temLocal = (p.app && p.app.fotos || []).some(x => /^LF-/.test(x.id));
     if (navigator.onLine && !temLocal) {
-      try { const r = await rpc('appSalvar', [p], qid, 90000); if (qidAnt) await del('fila', qidAnt); await limparAtual(); atualizarPend(); return r; }
+      try { const r = confirmarRegistro(await rpc('appSalvar', [p], qid, 90000)); if (qidAnt) await del('fila', qidAnt); await limparAtual(); atualizarPend(); return r; }
       catch (e) { if (!(e instanceof Rede)) throw e; setOnline(false); }
     }
     if (d) delete d.__qid;
@@ -358,8 +372,21 @@ const OFF = (function () {
   function agendarSync(ms) { clearTimeout(tSync); tSync = setTimeout(sincronizar, ms == null ? 1500 : ms); }
   async function sincronizar(manual) {
     if (syncing) return; if (!navigator.onLine) { if (manual) toast('Sem internet no momento. Os registros continuam guardados no celular.'); return; }
-    const fila = await atualizarPend(); if (!fila.length) return;
-    syncing = true; st.enviando = true; pintar(); let ok = 0, falhou = 0;
+    syncing = true;
+    const fila = await atualizarPend();
+    if (!fila.length) {
+      if (manual) {
+        try {
+          await rpc('appIniciar', [], '', 12000);
+          toast('Servidor disponível. Nenhum registro pendente para sincronizar.');
+        } catch (e) {
+          toast('Não foi possível confirmar o acesso ao servidor: ' + e.message);
+        }
+      }
+      syncing = false;
+      return;
+    }
+    st.enviando = true; pintar(); let ok = 0, falhou = 0;
     try {
       for (const it of fila) {
         if (it.erro && !manual) { falhou++; continue; }
@@ -376,7 +403,7 @@ const OFF = (function () {
             }
             f.id = m.id; f.mini = m.mini;
           }
-          const r = await rpc('appSalvar', [p], it.qid, 90000);
+          const r = confirmarRegistro(await rpc('appSalvar', [p], it.qid, 90000));
           for (const k of Object.keys(it.fotosMap)) await del('fotos', k).catch(() => {});
           await del('fila', it.qid); ok++;
           if (it.draft && it.draft.id === '' && r && r.id) it.idServidor = r.id;
@@ -388,6 +415,7 @@ const OFF = (function () {
     } finally { syncing = false; st.enviando = false; await atualizarPend(); }
     if (ok) { toast(ok + ' registro(s) guardado(s) no celular enviado(s).'); if (S.screen === 'home') { try { S.lista = await listar(); render(true); } catch (e) {} } }
     else if (falhou && manual) toast('Há registro(s) com problema: toque em Editar para corrigir.');
+    else if (manual) toast('Envio ainda não confirmado. Os registros continuam pendentes.');
   }
   async function editarPend(qid) {
     const it = await get('fila', qid); if (!it || !it.draft) return toast('Registro não encontrado no celular.');
@@ -437,7 +465,12 @@ const OFF = (function () {
   }
 
   /* ---------- interface ---------- */
-  function setOnline(v) { if (st.online !== v) { st.online = v; pintar(); if (v) agendarSync(500); } }
+  function setOnline(v) {
+    const mudou = st.online !== v;
+    st.online = v;
+    pintar();
+    if (mudou && v) agendarSync(500);
+  }
   function fmt(d) { return d ? String(d).slice(0, 10).split('-').reverse().join('/') : ''; }
   function pintar() {
     let b = document.getElementById('offbar');
@@ -447,6 +480,29 @@ const OFF = (function () {
     b.innerHTML = off ? '<i></i>Sem internet' + (n ? ' · ' + n + ' guardado(s) no celular' : ' · você pode preencher e guardar') :
       st.enviando ? '<i></i>Enviando registros guardados…' : n ? '<i></i>' + n + ' guardado(s) no celular · <button data-off="sync">Enviar agora</button>' : '';
     const h = document.getElementById('offhome'); if (h) h.outerHTML = homeHtml();
+    const status = document.getElementById('avSyncStatus');
+    if (status) status.textContent = statusText();
+  }
+  function statusText() {
+    const conexao = !navigator.onLine ? 'Offline' :
+      st.servidor === true ? 'Servidor respondeu' :
+      st.servidor === false ? 'Servidor indisponível' : 'Verificando servidor';
+    const pendencias = st.pend.length ? ' · ' + st.pend.length + ' pendente(s)' : ' · Sem pendências';
+    const confirmado = st.confirmadoEm
+      ? ' · Último envio confirmado às ' + new Date(st.confirmadoEm).toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'})
+      : '';
+    const aviso = st.pend.length && st.envioSemConfirmacao ? ' · Envio sem confirmação' : '';
+    return (st.enviando ? 'Sincronizando…' : conexao) + pendencias + aviso + confirmado;
+  }
+  function controlesHtml() {
+    return `<section class="offcard" aria-label="Conexão e sincronização">
+      <span id="avSyncStatus" role="status">${esc(statusText())}</span>
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        <button type="button" class="btn sm" data-off="sync">Sincronizar agora</button>
+        <a class="btn sm ghost" href="hub/">Hub de acesso</a>
+        <a class="btn sm ghost" href="https://florenciobp.github.io/sms-integra/" target="_blank" rel="noopener noreferrer">Abrir SMS Integra</a>
+      </div>
+    </section>`;
   }
   function homeHtml() {
     const n = st.pend.length; let s = '<div id="offhome">';
@@ -462,8 +518,8 @@ const OFF = (function () {
     if (a === 'sync') sincronizar(true); else if (a === 'ed') editarPend(x.dataset.q); else if (a === 'ex') excluirPend(x.dataset.q);
     else if (a === 'cont') continuarAtual(); else if (a === 'desc') descartarAtual();
   }, true);
-  window.addEventListener('online', () => { setOnline(true); agendarSync(1000); });
-  window.addEventListener('offline', () => setOnline(false));
+  window.addEventListener('online', () => { st.servidor = null; setOnline(true); agendarSync(1000); });
+  window.addEventListener('offline', () => { st.servidor = null; setOnline(false); });
   setInterval(autosalvar, 4000);
   setInterval(() => { if (st.pend.length && navigator.onLine) sincronizar(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') autosalvar(); else if (st.pend.length) agendarSync(800); });
@@ -475,7 +531,7 @@ const OFF = (function () {
     pintar(); if (st.pend.length) agendarSync(2500);
   }
   window.AVSMS_DIAGNOSTICS = () => ({pending:st.pend.length});
-  return { run, local, aposGuardar, homeHtml, iniciar, sincronizar, st, _db: db };
+  return { run, local, aposGuardar, homeHtml, controlesHtml, iniciar, sincronizar, st, _db: db };
 })();
 
 </script>
@@ -590,7 +646,7 @@ function vHome(){
     <div class="rel row sb"><img class="logo" src="${LOGO_W}" alt="Braserv"><div class="row">${c.papel==='ADMIN'?'<button class="pill" data-a="admin">Usuários</button>':''}<button class="pill" data-a="reload" aria-label="Atualizar lista" style="width:44px;padding:0;font-size:20px">↻</button></div></div>
     <div class="rel" style="margin-top:22px"><div class="eyebrow">Avaliação SMS BP</div><h1 class="hello">Olá, ${esc(first.charAt(0).toUpperCase()+first.slice(1))}</h1>
     <div class="hsub">${PAPEL[c.papel]} · Regional ${esc(c.regionais.includes('*')?'todas':c.regionais.join(', '))}</div></div></header>
-  <main>${OFF.homeHtml()}
+  <main>${OFF.controlesHtml()}${OFF.homeHtml()}
     ${vPinHome()}
     <button class="queue" data-a="filaFotos"><div><b>Validação de fotos</b><span>Solicitações atribuídas a você</span></div></button>
     ${rev?`<button class="queue" data-a="queue"><div><b>Aguardando sua revisão</b><span>Sem autoaprovação</span></div><strong>${queue}</strong></button>`:''}
@@ -722,7 +778,7 @@ function vForm(){
     ${foto15(dr)?'':vEvid()}
     <div id="calc">${vCalc(dr.modulo,dr.dados)}</div>
   </main>
-  <div class="bar"><button class="btn" data-a="salvar">Salvar</button><button class="btn p" data-a="enviar">Enviar à revisão</button></div>`;
+  <div class="bar"><button class="btn" data-a="salvar">Salvar avaliação</button><button class="btn p" data-a="enviar">Enviar à revisão</button></div>`;
 }
 
 function dataRows(r){
@@ -1084,7 +1140,7 @@ const A={
   dvinc:d=>{const r=S.draft.dados.desvios[d.i];dvSet(d.i,{pessoas:Math.min(200,r.pessoas+1)});},
   dvcrit:d=>{const r=S.draft.dados.desvios[d.i];dvSet(d.i,{critico:!r.critico});},
   salvar:async()=>{
-    try{const r=await call('Salvando…','appSalvar',payload(false));S.errs=[];S.errKeys=[];toast('Salvo · versão '+r.versao);S.draft=null;await abrir(r.id);}
+    try{const r=await call('Salvando…','appSalvar',payload(false));S.errs=[];S.errKeys=[];if(!OFF.local(r.id))toast('Salvo no servidor · versão '+r.versao);S.draft=null;await abrir(r.id);}
     catch(e){S.errs=[e.message];S.errKeys=[];render();}
   },
   enviar:()=>{
@@ -1112,7 +1168,7 @@ const A={
     if(para==='autor'){
       S.draft.app.nome=nome;S.draft.app.matricula=mat;
       const p=payload(true);p.assinatura={png};
-      try{const r=await call('Enviando à revisão…','appSalvar',p);S.draft=null;toast('Enviado à revisão.');await abrir(r.id);}
+      try{const r=await call('Enviando à revisão…','appSalvar',p);S.draft=null;if(!OFF.local(r.id))toast('Enviado à revisão.');await abrir(r.id);}
       catch(e){S.errs=[e.message];S.errKeys=[];render();}
     } else {
       try{const r=await call('Validando e gerando PDF…','appRevisar',S.rec.id,S.rec.versao,'VALIDADO','',{png},nome,mat);

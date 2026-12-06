@@ -226,9 +226,9 @@ body.avb-on main{padding-bottom:92px}
   <noscript><p>Ative o JavaScript para usar o aplicativo ou <a href="recovery.html">consulte a recuperação</a>.</p></noscript>
 </section>
 <details id="avManual" style="margin:14px auto;padding:10px 14px;max-width:680px;background:white;border-radius:10px;color:#293684">
-  <summary>Instalar ou reinstalar · <span id="avVersion"></span></summary>
+  <summary>Instalação e atualizações · <span id="avVersion"></span></summary>
   <p id="avLocalStatus" role="status"></p>
-  <p id="avUpdate" hidden>Atualização disponível. Salve o que estiver preenchendo e feche todas as janelas do aplicativo para aplicar.</p>
+  <button type="button" class="btn p" id="avUpdate" hidden>Aplicar atualização</button>
   <button type="button" class="btn" id="avInstall" hidden>Instalar aplicativo</button>
   <p><a href="recovery.html">Como instalar, recuperar ou remover</a> · <a href="online/">Acesso online</a></p>
   <button type="button" class="btn" id="avUpdateCheck">Verificar atualização</button>
@@ -1503,7 +1503,7 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
 <script>
 (() => {
   'use strict';
-  const VERSION = '2026.12.04';
+  const VERSION = '2026.12.06';
   const panel = () => document.getElementById('avBoot');
   let ready = false;
   let promptEvent;
@@ -1542,35 +1542,77 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
       catch { document.getElementById('avManual').open = true; }
     });
     document.getElementById('avVersion').textContent = VERSION;
+    const message = document.getElementById('avLocalStatus');
+    const applyUpdate = document.getElementById('avUpdate');
+    const checkUpdate = document.getElementById('avUpdateCheck');
+
     if (!('serviceWorker' in navigator)) {
-      document.getElementById('avLocalStatus').textContent = 'Este navegador não disponibiliza o serviço de abertura offline.';
-      return;
-    }
-    navigator.serviceWorker.register('sw.js').then(registration => {
-      workerRegistration = registration;
+      message.textContent = 'Este navegador não disponibiliza o serviço de abertura offline.';
+      checkUpdate.hidden = true;
+    } else {
       const announce = () => {
-        if (registration.waiting && navigator.serviceWorker.controller) {
-          document.getElementById('avUpdate').hidden = false;
-        }
+        applyUpdate.hidden = !(workerRegistration?.waiting && navigator.serviceWorker.controller);
+        if (!applyUpdate.hidden) message.textContent = 'Atualização pronta para aplicar.';
       };
-      announce();
-      registration.addEventListener('updatefound', () => {
-        const installing = registration.installing;
-        installing?.addEventListener('statechange', announce);
+      const watchInstallation = () => {
+        const installing = workerRegistration.installing;
+        installing?.addEventListener('statechange', () => {
+          if (installing.state === 'installed') announce();
+          if (installing.state === 'redundant') message.textContent = 'O download da atualização falhou. Tente novamente.';
+        });
+      };
+      const registrationReady = navigator.serviceWorker.register('sw.js').then(registration => {
+        workerRegistration = registration;
+        registration.addEventListener('updatefound', watchInstallation);
+        watchInstallation();
+        announce();
+        return registration;
+      }).catch(() => {
+        message.textContent = 'O modo offline não pôde ser preparado. O acesso online continua disponível.';
       });
-    }).catch(() => {
-      document.getElementById('avLocalStatus').textContent = 'O modo offline não pôde ser preparado. O acesso online continua disponível.';
-    });
-    document.getElementById('avUpdateCheck').addEventListener('click', async () => {
-      const message = document.getElementById('avLocalStatus');
-      try {
-        if (!workerRegistration) throw new Error();
-        await workerRegistration.update();
-        message.textContent = workerRegistration.waiting
-          ? 'Atualização pronta. Salve o formulário e feche todas as janelas do aplicativo para aplicar.'
-          : 'Verificação concluída. Se houver atualização, ela será aplicada depois de fechar as janelas.';
-      } catch { message.textContent = 'Não foi possível verificar atualizações neste momento.'; }
-    });
+
+      checkUpdate.addEventListener('click', async () => {
+        checkUpdate.disabled = true;
+        try {
+          const registration = await registrationReady;
+          if (!registration) throw new Error();
+          await registration.update();
+          message.textContent = registration.installing
+            ? 'Baixando atualização…'
+            : 'Você está usando a versão mais recente disponível.';
+          announce();
+        } catch {
+          message.textContent = 'Não foi possível verificar atualizações. Confira a conexão e tente novamente.';
+        } finally {
+          checkUpdate.disabled = false;
+        }
+      });
+
+      applyUpdate.addEventListener('click', () => {
+        if (S.screen === 'form' || S.sheet || OFF.st.enviando || document.getElementById('busy').hasChildNodes()) {
+          message.textContent = 'Salve o formulário ou conclua a operação em andamento antes de atualizar.';
+          return;
+        }
+        const waiting = workerRegistration?.waiting;
+        if (!waiting) {
+          announce();
+          return;
+        }
+        applyUpdate.disabled = true;
+        message.textContent = 'Aplicando atualização…';
+        const reload = () => {
+          clearTimeout(timeout);
+          location.reload();
+        };
+        const timeout = setTimeout(() => {
+          navigator.serviceWorker.removeEventListener('controllerchange', reload);
+          applyUpdate.disabled = false;
+          message.textContent = 'A atualização ainda está pendente. Feche e reabra o app com internet.';
+        }, 10000);
+        navigator.serviceWorker.addEventListener('controllerchange', reload, {once: true});
+        waiting.postMessage('AVSMS_APLICAR_ATUALIZACAO');
+      });
+    }
     document.getElementById('avDiagnostics').addEventListener('click', async () => {
       const auth = window.AVSMS_DIAGNOSTICS?.() || {};
       let installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;

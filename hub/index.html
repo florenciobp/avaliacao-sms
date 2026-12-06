@@ -9,9 +9,9 @@
 <style>
 *{box-sizing:border-box}
 :root{font:16px/1.5 system-ui,sans-serif;color:#182443;background:#f1f4fa}
-body{margin:0}
-header{background:white;border-bottom:4px solid #e8aa21;padding:1rem max(1rem,5vw)}
-header img{width:11rem;height:auto;display:block}
+body{margin:0;min-height:100vh}
+header{background:#293684;border-bottom:4px solid #e8aa21;padding:1rem max(1rem,5vw)}
+header img{width:clamp(10.5rem,30vw,13rem);height:auto;display:block}
 main{max-width:54rem;margin:0 auto;padding:clamp(1rem,5vw,3rem)}
 h1{font-size:clamp(1.9rem,6vw,2.75rem);margin:.4rem 0 1.2rem;line-height:1.15}
 h2{margin:0 0 .45rem}
@@ -20,6 +20,7 @@ p{margin:0 0 1rem}
 .sistemas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:1rem}
 section{padding:1.25rem;background:white;border:1px solid #d9e0ef;border-radius:.75rem}
 a{color:#fff;background:#293684;border-radius:.45rem;display:inline-flex;align-items:center;min-height:44px;padding:.5rem .85rem;font-weight:650;text-decoration:none}
+a:hover{background:#1c2866}
 a:focus-visible{outline:3px solid #8c5b00;outline-offset:4px}
 </style>
 </head>
@@ -28,7 +29,7 @@ a:focus-visible{outline:3px solid #8c5b00;outline-offset:4px}
 <main>
 <p class="gerencia">Gerência de SMS</p>
 <h1>Hub de Acesso SMS</h1>
-<div class="sistemas">
+<div class="sistemas" aria-label="Sistemas BRASERV">
 <section>
 <h2>Avaliação SMS BP</h2>
 <p>Preencha avaliações e encaminhe registros para revisão.</p>
@@ -38,6 +39,11 @@ a:focus-visible{outline:3px solid #8c5b00;outline-offset:4px}
 <h2>SMS Integra</h2>
 <p>Consulte indicadores e acompanhe planos de ação. Requer conexão e acesso corporativo.</p>
 <a href="https://florenciobp.github.io/sms-integra/" rel="noreferrer">Abrir SMS Integra</a>
+</section>
+<section>
+<h2>Gestão Ambiental ID-185</h2>
+<p>Acesse os registros e as atividades de gestão ambiental da BRASERV.</p>
+<a href="https://script.google.com/macros/s/AKfycbwcfLq6do13aP4DuQarDOwApMfraaT5NiK5qVgdn-bVTx_C87uFS_yJdMejZaSV-au3/exec" rel="noreferrer">Abrir Gestão Ambiental</a>
 </section>
 </div>
 </main>

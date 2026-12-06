@@ -499,7 +499,7 @@ const OFF = (function () {
       <span id="avSyncStatus" role="status">${esc(statusText())}</span>
       <div class="row" style="flex-wrap:wrap;gap:8px">
         <button type="button" class="btn sm" data-off="sync">Sincronizar agora</button>
-        <a class="btn sm ghost" href="hub/">Hub de acesso</a>
+        <a class="btn sm ghost" href="./">Hub de acesso</a>
         <a class="btn sm ghost" href="https://florenciobp.github.io/sms-integra/" target="_blank" rel="noopener noreferrer">Abrir SMS Integra</a>
         <a class="btn sm ghost" href="hub/gestao-ambiental.html">Abrir Gestão Ambiental</a>
       </div>
@@ -1503,7 +1503,7 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
 <script>
 (() => {
   'use strict';
-  const VERSION = '2026.12.06';
+  const VERSION = '2026.12.06.1';
   const panel = () => document.getElementById('avBoot');
   let ready = false;
   let promptEvent;
@@ -1644,16 +1644,18 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
 
 </script>
 <script>
+const mostrarHub = !TK_URL && location.hash !== '#entrar'
+  && new URLSearchParams(location.search).get('app') !== 'avaliacao';
 const cabecalhoEntrada = `<header class="hdr"><div class="b1"></div><div class="b2"></div><img class="logo rel" src="${LOGO_W}" alt="Braserv"></header>`;
 function mostrarEntrada(erro) {
-  const abrirAvaliacao = erro || location.hash === '#entrar';
+  const abrirAvaliacao = erro || !mostrarHub;
   const conteudo = abrirAvaliacao ? `<div class="fatal"><a class="lnk" href="./">Voltar ao Hub de Acesso</a><h1 class="h" style="font-size:20px;margin:0">${erro?'Acesso não liberado':'Entrar no Avaliação SMS BP'}</h1><span>${esc(erro?erro.message:'Entre com seu e-mail e PIN, ou pelo seu link pessoal.')}</span>${vPinLogin()}<ol style="margin:6px 0 0 18px;padding:0;line-height:1.55;font-size:13.5px"><li style="list-style:none;margin-left:-18px"><b>Já tem o link?</b> Cole aqui: <input class="inp" id="offLink" placeholder="Cole o link pessoal" style="margin:6px 0"><button class="btn" onclick="var v=document.getElementById('offLink').value,m=v.match(/u=([\\w-]{4,64})/);if(m){localStorage.setItem('avsms_tk',m[1]);location.reload();}else alert('Link inválido: ele termina com u= e um código.');">Entrar</button></li><li>Ou abra o <b>link pessoal</b> que você recebeu por e-mail ou WhatsApp. Ele termina com <b>?u=</b> seguido de um código.</li><li>Depois de abrir uma vez, o app lembra do seu acesso neste aparelho e pode virar atalho na tela inicial.</li><li>Se o link não abrir, peça um novo ao coordenador (Florencio Neto) pela Central de acessos do SMS Integra.</li></ol><button type="button" class="btn p" style="margin-top:14px" onclick="location.reload()">Tentar de novo</button></div>` : `
     <main class="fatal">
       <span class="muted sm">Gerência de SMS</span>
       <h1 class="h" style="font-size:24px;margin:0">Hub de Acesso SMS</h1>
       <p style="margin:0">Selecione o sistema que deseja acessar.</p>
       <nav class="col10" aria-label="Sistemas BRASERV">
-        <a class="btn p" href="#entrar">Avaliação SMS BP</a>
+        <a class="btn p" href="?app=avaliacao">Avaliação SMS BP</a>
         <a class="btn" href="https://florenciobp.github.io/sms-integra/" rel="noreferrer">SMS Integra</a>
         <a class="btn" href="hub/gestao-ambiental.html">Gestão Ambiental ID-185</a>
       </nav>
@@ -1662,13 +1664,8 @@ function mostrarEntrada(erro) {
 }
 
 (async function(){
-  if (!TK) {
+  if (mostrarHub || !TK) {
     mostrarEntrada();
-    window.addEventListener('hashchange', () => {
-      mostrarEntrada();
-      $('#app h1').tabIndex = -1;
-      $('#app h1').focus();
-    });
     window.AVSMS_BOOT?.ready();
     return;
   }

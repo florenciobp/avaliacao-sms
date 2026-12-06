@@ -1,0 +1,20 @@
+*{box-sizing:border-box}
+:root{font:16px/1.5 system-ui,sans-serif;color:#182443;background:#f1f4fa}
+body{margin:0;min-height:100vh}
+header{background:#293684;border-bottom:4px solid #e8aa21;padding:1rem max(1rem,5vw)}
+header img{width:clamp(10.5rem,30vw,13rem);height:auto;display:block}
+main{max-width:72rem;margin:0 auto;padding:clamp(1rem,5vw,3rem)}
+h1{font-size:clamp(1.9rem,6vw,2.75rem);margin:.4rem 0 1.2rem;line-height:1.15}
+h2{margin:0 0 .45rem}
+p{margin:0 0 1rem}
+.gerencia{color:#293684;font-weight:650}
+.sistemas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:1rem}
+.sistema{display:flex;flex-direction:column;align-items:flex-start;padding:1.25rem;background:white;border:1px solid #d9e0ef;border-radius:.75rem}
+a{color:#fff;background:#293684;border-radius:.45rem;display:inline-flex;align-items:center;min-height:44px;padding:.5rem .85rem;font-weight:650;text-decoration:none}
+a:hover{background:#1c2866}
+a:focus-visible{outline:3px solid #8c5b00;outline-offset:4px}
+.sistema p{flex:1}
+.acessos{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.25rem}
+.secundario{color:#293684;background:white;box-shadow:inset 0 0 0 1px #293684}
+.secundario:hover{background:#eef1fc}
+.portal{max-width:42rem}

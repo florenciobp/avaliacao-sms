@@ -1602,10 +1602,37 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
 
 </script>
 <script>
+const cabecalhoEntrada = `<header class="hdr"><div class="b1"></div><div class="b2"></div><img class="logo rel" src="${LOGO_W}" alt="Braserv"></header>`;
+function mostrarEntrada(erro) {
+  const abrirAvaliacao = erro || location.hash === '#entrar';
+  const conteudo = abrirAvaliacao ? `<div class="fatal"><a class="lnk" href="./">Voltar ao Hub de Acesso</a><h1 class="h" style="font-size:20px;margin:0">${erro?'Acesso não liberado':'Entrar no Avaliação SMS BP'}</h1><span>${esc(erro?erro.message:'Entre com seu e-mail e PIN, ou pelo seu link pessoal.')}</span>${vPinLogin()}<ol style="margin:6px 0 0 18px;padding:0;line-height:1.55;font-size:13.5px"><li style="list-style:none;margin-left:-18px"><b>Já tem o link?</b> Cole aqui: <input class="inp" id="offLink" placeholder="Cole o link pessoal" style="margin:6px 0"><button class="btn" onclick="var v=document.getElementById('offLink').value,m=v.match(/u=([\\w-]{4,64})/);if(m){localStorage.setItem('avsms_tk',m[1]);location.reload();}else alert('Link inválido: ele termina com u= e um código.');">Entrar</button></li><li>Ou abra o <b>link pessoal</b> que você recebeu por e-mail ou WhatsApp. Ele termina com <b>?u=</b> seguido de um código.</li><li>Depois de abrir uma vez, o app lembra do seu acesso neste aparelho e pode virar atalho na tela inicial.</li><li>Se o link não abrir, peça um novo ao coordenador (Florencio Neto) pela Central de acessos do SMS Integra.</li></ol><button type="button" class="btn p" style="margin-top:14px" onclick="location.reload()">Tentar de novo</button></div>` : `
+    <main class="fatal">
+      <span class="muted sm">Gerência de SMS</span>
+      <h1 class="h" style="font-size:24px;margin:0">Hub de Acesso SMS</h1>
+      <p style="margin:0">Selecione o sistema que deseja acessar.</p>
+      <nav class="col10" aria-label="Sistemas BRASERV">
+        <a class="btn p" href="#entrar">Avaliação SMS BP</a>
+        <a class="btn" href="https://florenciobp.github.io/sms-integra/" rel="noreferrer">SMS Integra</a>
+        <a class="btn" href="hub/gestao-ambiental.html">Gestão Ambiental ID-185</a>
+      </nav>
+    </main>`;
+  $('#app').innerHTML = cabecalhoEntrada + conteudo;
+}
+
 (async function(){
+  if (!TK) {
+    mostrarEntrada();
+    window.addEventListener('hashchange', () => {
+      mostrarEntrada();
+      $('#app h1').tabIndex = -1;
+      $('#app h1').focus();
+    });
+    window.AVSMS_BOOT?.ready();
+    return;
+  }
   busy('Carregando…');
   try{S.cfg=await run('appIniciar');S.lista=await run('appListar');await OFF.iniciar();render();}
-  catch(e){if(!TK_URL&&navigator.onLine&&!/Sem internet/.test(e.message)){try{localStorage.removeItem('avsms_tk');}catch(_){}}$('#app').innerHTML=`<header class="hdr"><div class="b1"></div><div class="b2"></div><img class="logo rel" src="${LOGO_W}" alt="Braserv"></header><div class="fatal"><b class="h" style="font-size:20px">${TK?'Acesso não liberado':'Entrar no app'}</b><span>${esc(TK?e.message:'Entre com seu e-mail e PIN, ou pelo seu link pessoal.')}</span>${vPinLogin()}<ol style="margin:6px 0 0 18px;padding:0;line-height:1.55;font-size:13.5px"><li style="list-style:none;margin-left:-18px"><b>Já tem o link?</b> Cole aqui: <input class="inp" id="offLink" placeholder="Cole o link pessoal" style="margin:6px 0"><button class="btn" onclick="var v=document.getElementById('offLink').value,m=v.match(/u=([\w-]{4,64})/);if(m){localStorage.setItem('avsms_tk',m[1]);location.reload();}else alert('Link inválido: ele termina com u= e um código.');">Entrar</button></li><li>Ou abra o <b>link pessoal</b> que você recebeu por e-mail ou WhatsApp. Ele termina com <b>?u=</b> seguido de um código.</li><li>Depois de abrir uma vez, o app lembra do seu acesso neste aparelho e pode virar atalho na tela inicial.</li><li>Se o link não abrir, peça um novo ao coordenador (Florencio Neto) pela Central de acessos do SMS Integra.</li></ol><button type="button" class="btn p" style="margin-top:14px" onclick="location.reload()">Tentar de novo</button></div>`;}
+  catch(e){if(!TK_URL&&navigator.onLine&&!/Sem internet/.test(e.message)){try{localStorage.removeItem('avsms_tk');}catch(_){}}mostrarEntrada(e);}
   finally{busy('');if(document.getElementById('app').hasChildNodes())window.AVSMS_BOOT?.ready();}
 })();
 </script>

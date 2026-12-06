@@ -1,6 +1,6 @@
 /* Avaliação SMS · service worker: guarda a tela do app no celular para abrir sem internet.
    A API (script.google.com) nunca passa pelo cache: dados e envios são tratados pelo próprio app. */
-const V = 'avsms-bp-hub-acessos-2';
+const V = 'avsms-bp-hub-entrada-3';
 const SHELL = ['./', './index.html', './offline/', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png', './apple-touch-icon.png', './recovery.html', './hub/', './hub/braserv.png', './hub/acessos.css', './hub/gestao-ambiental.html'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL))); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k.startsWith('avsms-')).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

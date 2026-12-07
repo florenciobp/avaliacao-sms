@@ -501,7 +501,7 @@ const OFF = (function () {
         <button type="button" class="btn sm" data-off="sync">Sincronizar agora</button>
         <a class="btn sm ghost" href="./">Hub de acesso</a>
         <a class="btn sm ghost" href="https://florenciobp.github.io/sms-integra/" target="_blank" rel="noopener noreferrer">Abrir SMS Integra</a>
-        <a class="btn sm ghost" href="hub/gestao-ambiental.html">Abrir Gestão Ambiental</a>
+        <a class="btn sm ghost" href="hub/gestao-ambiental.html">Gestão Ambiental ID-185</a>
       </div>
     </section>`;
   }
@@ -1503,7 +1503,7 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
 <script>
 (() => {
   'use strict';
-  const VERSION = '2026.12.06.1';
+  const VERSION = '2026.12.07';
   const panel = () => document.getElementById('avBoot');
   let ready = false;
   let promptEvent;
@@ -1657,7 +1657,8 @@ function mostrarEntrada(erro) {
       <nav class="col10" aria-label="Sistemas BRASERV">
         <a class="btn p" href="?app=avaliacao">Avaliação SMS BP</a>
         <a class="btn" href="https://florenciobp.github.io/sms-integra/" rel="noreferrer">SMS Integra</a>
-        <a class="btn" href="hub/gestao-ambiental.html">Gestão Ambiental ID-185</a>
+        <a class="btn" href="hub/gestao-ambiental.html" aria-describedby="id185Acesso">Gestão Ambiental ID-185</a>
+        <span class="muted sm" id="id185Acesso">Acesso online com o e-mail e PIN da Plataforma SMS.</span>
       </nav>
     </main>`;
   $('#app').innerHTML = cabecalhoEntrada + conteudo;

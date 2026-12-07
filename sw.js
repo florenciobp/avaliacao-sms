@@ -1,7 +1,7 @@
 /* Avaliação SMS · service worker: guarda a tela do app no celular para abrir sem internet.
    A API (script.google.com) nunca passa pelo cache: dados e envios são tratados pelo próprio app. */
-const V = 'avsms-bp-sistemas-2026-12-07-4';
-const SHELL = ['./', './index.html', './offline/', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png', './apple-touch-icon.png', './recovery.html', './hub/', './hub/braserv.png', './hub/acessos.css', './hub/gestao-ambiental.html',
+const V = 'avsms-bp-sistemas-2026-12-07-5';
+const SHELL = ['./', './index.html', './offline/', './manifest.webmanifest', './favicon.png', './icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png', './apple-touch-icon.png', './recovery.html', './hub/', './hub/braserv.png', './hub/acessos.css', './hub/gestao-ambiental.html',
   './compat.html', './sistemas-app.css', './instalacao-sistemas.js', './sms-integra-192.png', './sms-integra-512.png', './sms-integra-app.html', './sms-integra.webmanifest', './gestao-ambiental-192.png', './gestao-ambiental-512.png', './gestao-ambiental-app.html', './gestao-ambiental.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL))); });
 self.addEventListener('message', e => {

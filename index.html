@@ -215,7 +215,33 @@ body.avb-on main{padding-bottom:92px}
 .tab.on{color:var(--navy);border-bottom-color:var(--ora)}.tab.err{color:#A61B1B}
 .tg2.g{background:#EEF1D7;color:#3F4A06}
 </style>
-<style>#avManual [hidden],#avBoot[hidden],#avBoot [hidden]{display:none!important} #avManual summary{cursor:pointer;font-weight:700;} #avManual p:empty,#avManual pre:empty{display:none;}</style>
+<style>
+#avManual[hidden],#avManual [hidden],#avBoot[hidden],#avBoot [hidden]{display:none!important}
+#avManual{margin:0;padding:0 14px 4px;background:#fff;border:1px solid var(--n20);border-radius:12px;color:var(--navy)}
+#avManual summary{cursor:pointer;font-weight:700;line-height:1.35;padding:12px 0;min-height:44px}
+#avManual p:empty,#avManual pre:empty{display:none}
+#avManual p,#avManual pre{font-size:13px;line-height:1.5}
+#avManual p a{display:inline-block;padding:6px 0}
+#avManual .btn{width:100%;height:auto;min-height:44px;margin:6px 0}
+#avVersion{font-size:11px;font-weight:600;color:var(--mute);white-space:nowrap;margin-left:6px}
+.hdr{padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right)) 22px max(16px,env(safe-area-inset-left))}
+.hdr .logo{display:block;width:184px;max-width:100%;min-width:0;height:auto;object-fit:contain;object-position:left}
+.hdr .row .row{flex:none;gap:6px}
+.top{padding-top:calc(8px + env(safe-area-inset-top,0px))}
+.top .back,.top .tbtn{flex-shrink:0}
+.top .ttl,.titulo-registro,.note{overflow-wrap:anywhere}
+.fatal{width:100%;max-width:640px;margin:0 auto;padding:26px 20px 34px;gap:16px}
+.fatal nav .btn,.acoes-relatorio .btn{height:auto;min-height:48px;min-width:0;padding:10px 12px;line-height:1.25;text-align:center}
+.fatal nav .btn{flex:none}
+.fatal nav summary{cursor:pointer;padding:10px 0;min-height:44px}
+.titulo-registro{margin:0;font-size:24px;line-height:1.2}
+.acoes-relatorio{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(max-width:350px){
+  .fatal{padding:22px 14px 28px}
+  .acoes-relatorio{grid-template-columns:1fr}
+  .top .logo-interna{max-width:20vw}
+}
+</style>
 </head>
 <body>
 <section id="avBoot" role="status" style="margin:20px auto;max-width:620px;padding:18px;background:white;color:#293684;border-radius:12px">
@@ -226,8 +252,8 @@ body.avb-on main{padding-bottom:92px}
   <div id="avBootRecovery" hidden><button type="button" class="btn" onclick="location.reload()">Tentar novamente</button> <a href="recovery.html">Recuperar acesso</a> · <a href="online/">Abrir online</a></div>
   <noscript><p>Ative o JavaScript para usar o aplicativo ou <a href="recovery.html">consulte a recuperação</a>.</p></noscript>
 </section>
-<details id="avManual" style="margin:14px auto;padding:10px 14px;max-width:680px;background:white;border-radius:10px;color:#293684">
-  <summary>Instalação e atualizações · <span id="avVersion"></span></summary>
+<details id="avManual" hidden>
+  <summary>Instalação e atualizações <span id="avVersion"></span></summary>
   <p id="avLocalStatus" role="status"></p>
   <button type="button" class="btn p" id="avUpdate" hidden>Aplicar atualização</button>
   <button type="button" class="btn" id="avInstall" hidden>Instalar aplicativo</button>
@@ -563,7 +589,7 @@ const OFF = (function () {
 <script>
 const TK_URL=(function(){var m=(location.hash+'&'+location.search).match(/[#?&]u=([\w-]{4,64})/);if(m){try{history.replaceState(null,'',location.pathname);}catch(_){}}return m?m[1]:'';})();
 const TK=(function(t){try{if(t){localStorage.setItem('avsms_tk',t);return t;}return localStorage.getItem('avsms_tk')||'';}catch(_){return t||'';}})(TK_URL);
-const LOGO_W='data:image/png;base64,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';
+const LOGO_W='hub/braserv.png';
 const ST={RASCUNHO:{l:'Rascunho',bg:'#D4D7E6',dot:'#5F68A3'},EM_REVISAO:{l:'Em revisão',bg:'#D8E4F3',dot:'#3E7AC2'},PENDENTE:{l:'Devolvido',bg:'#FDE7D8',dot:'#F7873B'},VALIDADO:{l:'Validado',bg:'#EEF1D7',dot:'#A8B937'}};
 const ACAO={RASCUNHO:'Rascunho salvo',EM_REVISAO:'Enviado à revisão · assinado pelo autor',PENDENTE:'Devolvido com parecer',VALIDADO:'Validado · assinado pelo aprovador'};
 const SIG={fotografico:'RF',auditoria:'AC',apr:'APR',ambiente:'AI',perigos:'PR',eventos:'INV',criticos:'EC',preop:'IP',seguranca:'IS',extintores:'EX',autonomos:'CA',kitamb:'KA'};
@@ -657,6 +683,7 @@ function render(keep){
   $('#app').dataset.s=S.screen;
   $('#app').innerHTML=S.screen==='form'?vForm():S.screen==='detail'?vDetail():S.screen==='admin'?vAdmin():S.screen==='filaFotos'?vFilaFotos():vHome();
   if(S.screen==='home')renderList();
+  if(window.AVSMS_BOOT) window.AVSMS_BOOT.montarMenu();
   renderSheet();
   window.scrollTo(0,keep?y:0);
 }
@@ -672,6 +699,7 @@ function vHome(){
     <div class="rel" style="margin-top:22px"><div class="eyebrow">Avaliação SMS BP</div><h1 class="hello">Olá, ${esc(first.charAt(0).toUpperCase()+first.slice(1))}</h1>
     <div class="hsub">${PAPEL[c.papel]} · Regional ${esc(c.regionais.includes('*')?'todas':c.regionais.join(', '))}</div></div></header>
   <main>${OFF.controlesHtml()}${OFF.homeHtml()}
+    <div id="avManualSlot"></div>
     ${vPinHome()}
     <button class="queue" data-a="filaFotos"><div><b>Validação de fotos</b><span>Solicitações atribuídas a você</span></div></button>
     ${rev?`<button class="queue" data-a="queue"><div><b>Aguardando sua revisão</b><span>Sem autoaprovação</span></div><strong>${queue}</strong></button>`:''}
@@ -831,10 +859,11 @@ function vDetail(){
   else if(r.revisa)acts=`<button class="btn" data-a="devolver">Devolver</button><button class="btn p" data-a="validar">Validar e assinar</button>`;
   else acts=`<button class="btn p" data-a="pdf">${r.status==='VALIDADO'?'Gerar PDF':'Gerar minuta em PDF'}</button>`;
   const fotos=md?md.fotos:(a.fotos||[]).map(f=>({id:f.id,src:'',item:f.item||''}));
-  return `<div class="top"><button class="back" data-a="home" aria-label="Voltar">‹</button><div class="grow"><div class="ttl">Registro</div><div class="muted sm">${esc(r.id.slice(0,8).toUpperCase())} · v${r.versao}</div></div><img class="logo-interna" src="${LOGO_B}" alt="Braserv"><button class="tbtn" data-a="pdf">PDF completo</button></div>
+  return `<div class="top"><button class="back" data-a="home" aria-label="Voltar">‹</button><div class="grow"><div class="ttl">Registro</div><div class="muted sm">${esc(r.id.slice(0,8).toUpperCase())} · v${r.versao}</div></div><img class="logo-interna" src="${LOGO_B}" alt="Braserv"></div>
   <main>
     <div class="col10"><div class="row" style="flex-wrap:wrap"><span class="badge">${SIG[r.modulo]}</span>${stBadge(r.status)}<span class="muted" style="font-size:13px">${esc(m.nome)}</span></div>
-    <h1 class="h" style="margin:0;font-size:24px;line-height:1.2">${esc(r.titulo)}</h1><div><button class="btn" data-a="pdfParcial">PDF personalizado</button></div></div>
+    <h1 class="h titulo-registro">${esc(r.titulo)}</h1>
+    <div class="acoes-relatorio"><button class="btn p" data-a="pdf">PDF completo</button><button class="btn" data-a="pdfParcial">PDF personalizado</button></div></div>
     <div class="meta">${[['Responsável',a.nome||r.criadoPor],['Matrícula',a.matricula||'—'],['Unidade',r.unidade],['Data',fmtD(r.data)],['Regional',r.regional],['Atualizado',fmtDT(r.atualizadoEm)]].map(x=>`<div><small>${x[0]}</small><span>${esc(x[1])}</span></div>`).join('')}</div>
     ${S.pdf&&S.pdf.id===r.id?(S.pdf.erro?`<div class="note o"><b>PDF não gerado</b>${esc(S.pdf.erro)}</div>`:`<div class="note l"><b>PDF salvo no Drive</b>${esc(S.pdf.nome)}<a class="btn p" style="margin-top:10px" data-a="pdf" role="button">Baixar PDF</a></div>`):''}
     ${a.revisaoFotos?`<div class="note b"><b>${esc(FOTO_STATUS[a.revisaoFotos.status])}</b>${esc(a.revisaoFotos.destino)}${a.revisaoFotos.motivo?`<p>${esc(a.revisaoFotos.motivo)}</p>`:''}</div>`:''}
@@ -1527,7 +1556,8 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
 <script>
 (() => {
   'use strict';
-  const VERSION = '2026.12.07.5';
+  const VERSION = '2026.12.07.6';
+  const manual = document.getElementById('avManual');
   const panel = () => document.getElementById('avBoot');
   let ready = false;
   let promptEvent;
@@ -1658,6 +1688,11 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
   });
 
   window.AVSMS_BOOT = {
+    montarMenu() {
+      const slot = document.getElementById('avManualSlot');
+      (slot || document.body).appendChild(manual);
+      manual.hidden = !slot;
+    },
     ready() {
       ready = true;
       clearTimeout(timer);
@@ -1693,6 +1728,10 @@ function mostrarEntrada(erro) {
       </nav>
     </main>`;
   $('#app').innerHTML = cabecalhoEntrada + conteudo;
+  const slot = document.createElement('div');
+  slot.id = 'avManualSlot';
+  $('#app .fatal').appendChild(slot);
+  window.AVSMS_BOOT.montarMenu();
 }
 
 (async function(){

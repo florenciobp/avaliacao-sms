@@ -1,6 +1,6 @@
 {
   "name": "Avaliação SMS BP",
-  "short_name": "Avaliação SMS BP",
+  "short_name": "Aval. SMS BP",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

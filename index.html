@@ -851,7 +851,7 @@ function vDetail(){
 }
 
 function vFilaFotos(){
-  return `<div class="top"><button class="back" data-a="home" aria-label="Voltar">‹</button><div class="ttl">Validação de fotos</div></div>
+  return `<div class="top"><button class="back" data-a="home" aria-label="Voltar">‹</button><div class="grow"><div class="ttl">Validação de fotos</div></div><img class="logo-interna" src="${LOGO_B}" alt="BRASERV"></div>
   <main>${S.filaFotos.length?S.filaFotos.map((r,i)=>`<div class="box"><b>${esc(r.titulo)}</b>
     <span class="muted sm">${esc(r.autor)} · ${esc(r.regional)} · ${esc(r.unidade)} · ${r.total} foto(s)</span>
     <button class="btn" data-a="verFotos" data-i="${i}">Conferir fotos</button></div>`).join(''):'<div class="empty">Nenhuma solicitação pendente.</div>'}</main>`;
@@ -893,7 +893,7 @@ function vEmailsAdmin(){
 function vAdmin(){
   const l=S.adm||[],v=S.ver||{};
   const nova=v.disponivel&&v.disponivel!==v.atual;
-  return `<div class="top"><button class="back" data-a="home" aria-label="Voltar">‹</button><div class="grow"><div class="ttl">Usuários e links</div><div class="muted sm">${l.filter(x=>x.ativo).length} ativo(s) · app v${esc(v.atual||S.cfg.versao||'')}</div></div><button class="tbtn" data-a="usrNovo">+ Novo</button></div>
+  return `<div class="top"><button class="back" data-a="home" aria-label="Voltar">‹</button><div class="grow"><div class="ttl">Usuários e links</div><div class="muted sm">${l.filter(x=>x.ativo).length} ativo(s) · app v${esc(v.atual||S.cfg.versao||'')}</div></div><img class="logo-interna" src="${LOGO_B}" alt="BRASERV"><button class="tbtn" data-a="usrNovo">+ Novo</button></div>
   <main>
     ${nova?`<div class="note l"><b>Atualização disponível · v${esc(v.disponivel)}</b>Instala a nova versão para todos, sem trocar os links.<button class="btn p" style="margin-top:10px;width:100%" data-a="atualizarApp">Atualizar agora</button></div>`:''}
     ${vRevisoresAdmin(l)}
@@ -1527,7 +1527,7 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
 <script>
 (() => {
   'use strict';
-  const VERSION = '2026.12.07.3';
+  const VERSION = '2026.12.07.4';
   const panel = () => document.getElementById('avBoot');
   let ready = false;
   let promptEvent;

@@ -1,6 +1,6 @@
 /* Avaliação SMS · service worker: guarda a tela do app no celular para abrir sem internet.
    A API (script.google.com) nunca passa pelo cache: dados e envios são tratados pelo próprio app. */
-const V = 'avsms-bp-sistemas-2026-12-07-7';
+const V = 'avsms-bp-sistemas-2026-12-07-8';
 const SHELL = ['./', './index.html', './offline/', './manifest.webmanifest', './favicon.png', './app-icon-192.png', './app-icon-512.png', './app-icon-maskable-192.png', './app-icon-maskable-512.png', './app-icon-apple-180.png', './recovery.html', './hub/', './hub/braserv.png', './hub/acessos.css', './hub/gestao-ambiental.html',
   './compat.html', './sistemas-app.css', './instalacao-sistemas.js', './sms-integra-192.png', './sms-integra-512.png', './sms-integra-app.html', './sms-integra.webmanifest', './gestao-ambiental-192.png', './gestao-ambiental-512.png', './gestao-ambiental-app.html', './gestao-ambiental.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL))); });
@@ -31,25 +31,27 @@ self.addEventListener('fetch', e => {
       })());
       return;
     }
+    const manifest = new URL('manifest.webmanifest', base);
     const acessoAmbiental = new URL('hub/gestao-ambiental.html', base);
-    if (u.pathname === acessoAmbiental.pathname) {
-      // O atalho corporativo deve refletir a publicação mais recente.
+    const recurso = [manifest, acessoAmbiental].find(url => u.pathname === url.pathname);
+    if (recurso) {
+      // O manifesto de instalação e o atalho corporativo devem refletir a publicação mais recente.
       e.respondWith((async () => {
         const c = await caches.open(V);
         const ctl = typeof AbortController === 'function' ? new AbortController() : null;
         const timeout = ctl ? setTimeout(() => ctl.abort(), 3000) : null;
         try {
-          const page = await fetch(acessoAmbiental.href, {signal: ctl ? ctl.signal : undefined, cache: 'no-store'});
-          if (page.ok) {
-            await c.put(acessoAmbiental.href, page.clone()).catch(() => {});
-            return page;
+          const response = await fetch(recurso.href, {signal: ctl ? ctl.signal : undefined, cache: 'no-store'});
+          if (response.ok) {
+            await c.put(recurso.href, response.clone()).catch(() => {});
+            return response;
           }
         } catch (_) {
-          // A página de orientação continua acessível sem conexão.
+          // A versão em cache continua acessível sem conexão.
         } finally {
           clearTimeout(timeout);
         }
-        return (await c.match(acessoAmbiental.href)) || Response.error();
+        return (await c.match(recurso.href)) || Response.error();
       })());
       return;
     }

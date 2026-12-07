@@ -1503,7 +1503,7 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
 <script>
 (() => {
   'use strict';
-  const VERSION = '2026.12.07.1';
+  const VERSION = '2026.12.07.2';
   const panel = () => document.getElementById('avBoot');
   let ready = false;
   let promptEvent;
@@ -1659,6 +1659,8 @@ function mostrarEntrada(erro) {
         <a class="btn" href="https://florenciobp.github.io/sms-integra/" rel="noreferrer">SMS Integra</a>
         <a class="btn" href="hub/gestao-ambiental.html?v=id185" aria-describedby="id185Acesso">Gestão Ambiental ID-185</a>
         <span class="muted sm" id="id185Acesso">Acesso online com o e-mail e PIN da Plataforma SMS.</span>
+        <a class="btn" href="https://script.google.com/macros/s/AKfycbxbtNSiOquxJpSuxupt5fuJwNfw-Y20ox3lTSeQZTFmUBOomX6ey5yLIfaXb59X-omJ/exec?admin=acessos" rel="noreferrer" aria-describedby="centralAcesso">Central de Acessos</a>
+        <span class="muted sm" id="centralAcesso">Área online para administradores.</span>
       </nav>
     </main>`;
   $('#app').innerHTML = cabecalhoEntrada + conteudo;

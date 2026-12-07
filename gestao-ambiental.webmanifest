@@ -1,0 +1,26 @@
+{
+  "name": "Gestão Ambiental ID-185",
+  "short_name": "Gestão Ambiental",
+  "start_url": "./gestao-ambiental-app.html",
+  "scope": "./gestao-ambiental-app.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#293684",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "gestao-ambiental-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "gestao-ambiental-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "id": "./gestao-ambiental-app.html"
+}

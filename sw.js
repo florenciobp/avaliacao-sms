@@ -1,6 +1,6 @@
 /* Avaliação SMS · service worker: guarda a tela do app no celular para abrir sem internet.
    A API (script.google.com) nunca passa pelo cache: dados e envios são tratados pelo próprio app. */
-const V = 'avsms-bp-hub-entrada-6';
+const V = 'avsms-bp-id185-2026-12-07';
 const SHELL = ['./', './index.html', './offline/', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png', './apple-touch-icon.png', './recovery.html', './hub/', './hub/braserv.png', './hub/acessos.css', './hub/gestao-ambiental.html'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL))); });
 self.addEventListener('message', e => {
@@ -27,6 +27,28 @@ self.addEventListener('fetch', e => {
           const n = await fetch('./index.html', { signal: ctl.signal, cache: 'no-store' }); clearTimeout(t);
           if (n.ok) { c.put('./index.html', n.clone()); return n; } } catch (_) {}
         return (await c.match('./index.html')) || (await c.match('./')) || Response.error();
+      })());
+      return;
+    }
+    const acessoAmbiental = new URL('hub/gestao-ambiental.html', base);
+    if (u.pathname === acessoAmbiental.pathname) {
+      // O atalho corporativo deve refletir a publicação mais recente.
+      e.respondWith((async () => {
+        const c = await caches.open(V);
+        const ctl = new AbortController();
+        const timeout = setTimeout(() => ctl.abort(), 3000);
+        try {
+          const page = await fetch(acessoAmbiental.href, {signal: ctl.signal, cache: 'no-store'});
+          if (page.ok) {
+            await c.put(acessoAmbiental.href, page.clone()).catch(() => {});
+            return page;
+          }
+        } catch (_) {
+          // A página de orientação continua acessível sem conexão.
+        } finally {
+          clearTimeout(timeout);
+        }
+        return (await c.match(acessoAmbiental.href)) || Response.error();
       })());
       return;
     }

@@ -1,15 +1,18 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<meta charset="utf-8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="app-icon-apple-180.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Aval. SMS BP">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="color-scheme" content="light">
 <title>Avaliação SMS BP</title>
 <style>
+html{background:#D4D7E6;color-scheme:light}
 #offbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 6px);z-index:60;font:600 12.5px Montserrat,Arial,sans-serif;border-radius:999px;padding:6px 12px;display:flex;align-items:center;gap:6px;box-shadow:0 2px 10px rgba(0,0,0,.15);max-width:94vw;white-space:nowrap}
 #offbar.ok{display:none}#offbar i{width:8px;height:8px;border-radius:50%;display:inline-block}
 #offbar.off{background:#FDE7D8;color:#7A3A0E}#offbar.off i{background:#F7873B}
@@ -23,7 +26,6 @@
 .offerr{color:#A61B1B;font-size:12.5px;font-weight:600}
 .btn.sm{padding:7px 12px;font-size:13px;min-height:0;width:auto}.btn.ghost{background:#fff;color:#293684;border:1px solid #D4D7E6}
 </style>
-<meta charset="utf-8">
 <meta name="theme-color" content="#293684">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -35,6 +37,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 input,textarea,select{font-family:inherit;font-size:16px;color:var(--navy)}
 a{color:var(--navy)}a:hover{color:var(--blue)}
 #app{max-width:480px;margin:0 auto;min-height:100vh;background:var(--bg);display:flex;flex-direction:column}
+#app:empty{display:none}
 .h{font-family:'Exo 2',Arial,sans-serif}
 .row{display:flex;align-items:center;gap:8px}.sb{justify-content:space-between}.grow{flex:1;min-width:0}
 .col{display:flex;flex-direction:column;gap:12px}.col10{display:flex;flex-direction:column;gap:10px}
@@ -218,6 +221,7 @@ body.avb-on main{padding-bottom:92px}
 </style>
 <style>
 #avManual[hidden],#avManual [hidden],#avBoot[hidden],#avBoot [hidden]{display:none!important}
+#avBoot{width:calc(100% - 32px);max-width:620px;margin:calc(20px + env(safe-area-inset-top,0px)) auto 20px;padding:18px;background:#fff;color:var(--navy);border-radius:12px}
 #avManual{margin:0;padding:0 14px 4px;background:#fff;border:1px solid var(--n20);border-radius:12px;color:var(--navy)}
 #avManual summary{cursor:pointer;font-weight:700;line-height:1.35;padding:12px 0;min-height:44px}
 #avManual p:empty,#avManual pre:empty{display:none}
@@ -245,7 +249,7 @@ body.avb-on main{padding-bottom:92px}
 </style>
 </head>
 <body>
-<section id="avBoot" role="status" style="margin:20px auto;max-width:620px;padding:18px;background:white;color:#293684;border-radius:12px">
+<section id="avBoot" role="status">
   <img src="app-icon-apple-180.png" alt="BRASERV" width="64" height="64">
   <h1>Avaliação SMS BP</h1>
   <p id="avBootStatus">Preparando o aplicativo…</p>
@@ -1557,7 +1561,7 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
 <script>
 (() => {
   'use strict';
-  const VERSION = '2026.12.07.8';
+  const VERSION = '2026.12.07.9';
   const manual = document.getElementById('avManual');
   const panel = () => document.getElementById('avBoot');
   let ready = false;
@@ -1741,10 +1745,9 @@ function mostrarEntrada(erro) {
     if (window.AVSMS_BOOT) window.AVSMS_BOOT.ready();
     return;
   }
-  busy('Carregando…');
   try{S.cfg=await run('appIniciar');S.lista=await run('appListar');await OFF.iniciar();render();}
   catch(e){if(!TK_URL&&navigator.onLine&&!/Sem internet/.test(e.message)){try{localStorage.removeItem('avsms_tk');}catch(_){}}mostrarEntrada(e);}
-  finally{busy('');if(document.getElementById('app').hasChildNodes())if (window.AVSMS_BOOT) window.AVSMS_BOOT.ready();}
+  finally{if(document.getElementById('app').hasChildNodes())if (window.AVSMS_BOOT) window.AVSMS_BOOT.ready();}
 })();
 </script>
 <script>

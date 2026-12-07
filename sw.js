@@ -1,7 +1,8 @@
 /* Avaliação SMS · service worker: guarda a tela do app no celular para abrir sem internet.
    A API (script.google.com) nunca passa pelo cache: dados e envios são tratados pelo próprio app. */
-const V = 'avsms-bp-central-2026-12-07-2';
-const SHELL = ['./', './index.html', './offline/', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png', './apple-touch-icon.png', './recovery.html', './hub/', './hub/braserv.png', './hub/acessos.css', './hub/gestao-ambiental.html'];
+const V = 'avsms-bp-sistemas-2026-12-07-3';
+const SHELL = ['./', './index.html', './offline/', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-192.png', './icon-maskable-512.png', './apple-touch-icon.png', './recovery.html', './hub/', './hub/braserv.png', './hub/acessos.css', './hub/gestao-ambiental.html',
+  './compat.html', './sistemas-app.css', './instalacao-sistemas.js', './sms-integra-192.png', './sms-integra-512.png', './sms-integra-app.html', './sms-integra.webmanifest', './gestao-ambiental-192.png', './gestao-ambiental-512.png', './gestao-ambiental-app.html', './gestao-ambiental.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL))); });
 self.addEventListener('message', e => {
   if (e.data === 'AVSMS_APLICAR_ATUALIZACAO') e.waitUntil(self.skipWaiting());
@@ -23,8 +24,8 @@ self.addEventListener('fetch', e => {
       // tela do app: tenta a versão nova (3 s), senão usa a guardada
       e.respondWith((async () => {
         const c = await caches.open(V);
-        try { const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 3000);
-          const n = await fetch('./index.html', { signal: ctl.signal, cache: 'no-store' }); clearTimeout(t);
+        try { const ctl = typeof AbortController === 'function' ? new AbortController() : null; const t = ctl ? setTimeout(() => ctl.abort(), 3000) : null;
+          const n = await fetch('./index.html', { signal: ctl ? ctl.signal : undefined, cache: 'no-store' }); clearTimeout(t);
           if (n.ok) { c.put('./index.html', n.clone()); return n; } } catch (_) {}
         return (await c.match('./index.html')) || (await c.match('./')) || Response.error();
       })());
@@ -35,10 +36,10 @@ self.addEventListener('fetch', e => {
       // O atalho corporativo deve refletir a publicação mais recente.
       e.respondWith((async () => {
         const c = await caches.open(V);
-        const ctl = new AbortController();
-        const timeout = setTimeout(() => ctl.abort(), 3000);
+        const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timeout = ctl ? setTimeout(() => ctl.abort(), 3000) : null;
         try {
-          const page = await fetch(acessoAmbiental.href, {signal: ctl.signal, cache: 'no-store'});
+          const page = await fetch(acessoAmbiental.href, {signal: ctl ? ctl.signal : undefined, cache: 'no-store'});
           if (page.ok) {
             await c.put(acessoAmbiental.href, page.clone()).catch(() => {});
             return page;

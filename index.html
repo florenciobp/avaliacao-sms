@@ -365,6 +365,7 @@ const OFF = (function () {
     if (fn === 'appEnviarFoto') return enviarFoto(a[0]);
     if (fn === 'appSalvar') return salvar(a[0]);
     if (fn === 'appListar') return listar();
+    if (fn === 'appExcluir') return excluirRegistro(a);
     if (LEITURA.includes(fn)) {
       try { const r = await rpc(fn, a); put('cache', ckey(fn, a), { t: Date.now(), r }).catch(() => {}); if (fn === 'appIniciar') precarregar(); return r; }
       catch (e) {
@@ -387,6 +388,21 @@ const OFF = (function () {
       const c = await get('cache', ckey('appListar', [])).catch(() => null);
       return c ? clone(c.r) : [];
     }
+  }
+  async function excluirRegistro(args) {
+    let result;
+    try { result = await rpc('appExcluir', args); }
+    catch (e) { if (e instanceof Rede) throw new Error(SO_ONLINE); throw e; }
+    const id = args[0];
+    if (!result || result.id !== id || result.excluido !== true) throw new Error('O servidor não confirmou a exclusão.');
+    const listaKey = ckey('appListar', []);
+    const lista = await get('cache', listaKey).catch(() => null);
+    await Promise.allSettled([
+      del('cache', ckey('appAbrir', [id])),
+      del('cache', ckey('appMidia', [id])),
+      Array.isArray(lista?.r) && put('cache', listaKey, {t: Date.now(), r: lista.r.filter(r => r.id !== id)})
+    ]);
+    return result;
   }
   /* fotos: online sobem na hora; sem internet ficam no celular com um id local (LF-...) */
   async function enviarFoto(f) {
@@ -605,7 +621,7 @@ const toneOf=c=>({T:'ok','Aceitável':'ok','Não significativo':'ok','Pouco sign
 const LOGO_B='data:image/png;base64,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';
 const FOTO_MODOS={DIRETO:"Anexar sem validação",VALIDACAO:"Exigir validação",BLOQUEADO:"Bloquear anexos"};
 const FOTO_STATUS={PENDENTE:"Aguardando validação",APROVADA:"Fotos aprovadas",RECUSADA:"Fotos recusadas"};
-const S={filaFotos:[],pedidoFotos:null,listLimit:50,adm:null,usr:null,ver:null,cfg:null,lista:[],screen:'home',q:'',fSt:'Todos',fMod:'Todos',draft:null,errs:[],errKeys:[],parecer:'',rec:null,midia:null,pdf:null,sheet:null};
+const S={filaFotos:[],lixeira:[],pedidoFotos:null,listLimit:50,adm:null,usr:null,ver:null,cfg:null,lista:[],screen:'home',q:'',fSt:'Todos',fMod:'Todos',draft:null,errs:[],errKeys:[],parecer:'',rec:null,midia:null,pdf:null,sheet:null};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtD=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'—';
@@ -686,7 +702,7 @@ function validar(dr){
 function render(keep){
   const y=window.scrollY;
   $('#app').dataset.s=S.screen;
-  $('#app').innerHTML=S.screen==='form'?vForm():S.screen==='detail'?vDetail():S.screen==='admin'?vAdmin():S.screen==='filaFotos'?vFilaFotos():vHome();
+  $('#app').innerHTML=S.screen==='form'?vForm():S.screen==='detail'?vDetail():S.screen==='admin'?vAdmin():S.screen==='filaFotos'?vFilaFotos():S.screen==='lixeira'?vLixeira():vHome();
   if(S.screen==='home')renderList();
   if(window.AVSMS_BOOT) window.AVSMS_BOOT.montarMenu();
   renderSheet();
@@ -711,6 +727,7 @@ function vHome(){
     ${c.papel!=='REVISOR'?`<section class="col"><h2 class="h2">Nova avaliação</h2><div class="tiles">${Object.keys(SIG).filter(k=>c.modulos[k]&&!c.modulos[k].oculto).map(k=>`<button class="tile" data-a="novo" data-m="${k}"><span class="badge">${SIG[k]}</span><b>${esc(c.modulos[k].nome)}</b><small>${esc(c.modulos[k].fonte)}</small></button>`).join('')}${c.modulos.seguranca&&(S.cfg.seg||{}).MA?`<button class="tile" data-a="novo" data-m="seguranca" data-f="${esc(Object.keys(SEGOPC).find(k=>SEGOPC[k]==='MA'))}"><span class="badge">MA</span><b>Inspeção de meio ambiente</b><small>IT_SMS_007 F3 Rev. 02 · 25 itens · relatório somente ambiental</small></button>`:''}</div></section>`:''}
     <section class="col">
       <div class="row sb"><h2 class="h2">${c.papel==='AUTOR'?'Meus registros':'Registros da regional'}</h2><span class="muted sm" id="cnt"></span></div>
+      ${c.lixeira?'<button class="btn" data-a="abrirLixeira">Lixeira de registros</button>':''}
       <input class="inp" id="q" placeholder="Buscar por título, unidade ou responsável" value="${esc(S.q)}">
       <div class="scroller">${['Todos','RASCUNHO','EM_REVISAO','PENDENTE','VALIDADO'].map(k=>`<button class="fchip ${S.fSt===k?'on':''}" data-a="fst" data-v="${k}">${k==='Todos'?'Todos':ST[k].l} ${cnt(k)}</button>`).join('')}</div>
       <div class="scroller">${['Todos',...Object.keys(SIG)].map(k=>`<button class="fchip sq ${S.fMod===k?'on':''}" data-a="fmod" data-v="${k}">${k==='Todos'?'Todos':SIG[k]}</button>`).join('')}</div>
@@ -868,7 +885,8 @@ function vDetail(){
   <main>
     <div class="col10"><div class="row" style="flex-wrap:wrap"><span class="badge">${SIG[r.modulo]}</span>${stBadge(r.status)}<span class="muted" style="font-size:13px">${esc(m.nome)}</span></div>
     <h1 class="h titulo-registro">${esc(r.titulo)}</h1>
-    <div class="acoes-relatorio"><button class="btn p" data-a="pdf">PDF completo</button><button class="btn" data-a="pdfParcial">PDF personalizado</button></div></div>
+    <div class="acoes-relatorio"><button class="btn p" data-a="pdf">PDF completo</button><button class="btn" data-a="pdfParcial">PDF personalizado</button></div>
+    ${c.lixeira&&r.exclui&&!OFF.local(r.id)?'<button class="btn" style="color:#A61B1B" data-a="excluirRegistro">Excluir registro</button>':''}</div>
     <div class="meta">${[['Responsável',a.nome||r.criadoPor],['Matrícula',a.matricula||'—'],['Unidade',r.unidade],['Data',fmtD(r.data)],['Regional',r.regional],['Atualizado',fmtDT(r.atualizadoEm)]].map(x=>`<div><small>${x[0]}</small><span>${esc(x[1])}</span></div>`).join('')}</div>
     ${S.pdf&&S.pdf.id===r.id?(S.pdf.erro?`<div class="note o"><b>PDF não gerado</b>${esc(S.pdf.erro)}</div>`:`<div class="note l"><b>PDF salvo no Drive</b>${esc(S.pdf.nome)}<a class="btn p" style="margin-top:10px" data-a="pdf" role="button">Baixar PDF</a></div>`):''}
     ${a.revisaoFotos?`<div class="note b"><b>${esc(FOTO_STATUS[a.revisaoFotos.status])}</b>${esc(a.revisaoFotos.destino)}${a.revisaoFotos.motivo?`<p>${esc(a.revisaoFotos.motivo)}</p>`:''}</div>`:''}
@@ -882,6 +900,14 @@ function vDetail(){
     <section class="col10"><h2 class="sec">Histórico de versões</h2><div>${(r.historico||[]).map(h=>`<div class="hist"><div class="v"><b>v${h.versao}</b><i></i></div><div class="c"><b style="font-size:14px">${esc(FOTO_STATUS[h.decisaoFotos]||ACAO[h.status]||h.status)}</b><span class="muted sm">${esc(h.por)} · ${esc(fmtDT(h.em))}</span>${h.parecer?`<span class="note b" style="padding:8px 10px;margin-top:4px">${esc(h.parecer)}</span>`:''}</div></div>`).join('')}</div></section>
   </main>
   <div class="bar">${acts}</div>`;
+}
+
+function vLixeira(){
+  return `<div class="top"><button class="back" data-a="home" aria-label="Voltar">‹</button><div class="ttl grow">Lixeira de registros</div><img class="logo-interna" src="${LOGO_B}" alt="Braserv"></div>
+  <main aria-label="Lixeira de registros">${S.lixeira.length?S.lixeira.map(r=>`<div class="box"><b>${esc(r.titulo)}</b>
+    <span class="muted sm">${esc(r.regional)} · ${esc(r.unidade)}</span>
+    <span class="muted sm">Excluído em ${esc(fmtDT(r.excluidoEm))} · ${esc(r.excluidoPor)}</span>
+    <button class="btn" data-a="restaurarRegistro" data-id="${esc(r.id)}">Restaurar</button></div>`).join(''):'<div class="empty">Nenhum registro na lixeira.</div>'}</main>`;
 }
 
 function vFilaFotos(){
@@ -1101,6 +1127,33 @@ const usrLer=()=>{const s=S.sheet;Object.assign(s.u,{email:$('#uEmail').value.tr
 async function abrirAdmin(){try{S.adm=await call('Carregando usuários…','appAdminListar');}catch(e){toast(e.message);return;}S.screen='admin';render();run('appRevisoresListar').then(v=>{S.revs=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appEmailsListar').then(v=>{S.mails=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appAdminVersao').then(v=>{S.ver=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appAdminLinksCfg').then(v=>{S.lnk=v;if(S.screen==='admin')render(true);}).catch(()=>{});}
 function copiar(t){const done=()=>toast('Link copiado.');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(()=>prompt('Copie o link:',t));}else prompt('Copie o link:',t);}
 const A={
+  abrirLixeira:async()=>{
+    if(!S.cfg?.lixeira) return;
+    try{S.lixeira=await call('Abrindo lixeira…','appLixeiraListar');S.screen='lixeira';render();}
+    catch(e){toast(e.message);}
+  },
+  excluirRegistro:async()=>{
+    const r=S.rec;
+    if(!S.cfg?.lixeira||!r?.exclui||OFF.local(r.id)) return;
+    if(!navigator.onLine) return toast('Conecte-se à internet para excluir o registro.');
+    if(!confirm('Mover “'+r.titulo+'” para a lixeira? Você poderá restaurá-lo.')) return;
+    try{
+      await call('Excluindo registro…','appExcluir',r.id,r.versao);
+      S.lista=S.lista.filter(item=>item.id!==r.id);S.rec=null;S.midia=null;S.pdf=null;S.screen='home';render();
+      toast('Registro enviado à lixeira.');
+    }catch(e){toast(e.message);}
+  },
+  restaurarRegistro:async d=>{
+    const r=S.lixeira.find(item=>item.id===d.id);
+    if(!S.cfg?.lixeira||!r) return;
+    if(!navigator.onLine) return toast('Conecte-se à internet para restaurar o registro.');
+    try{
+      const result=await call('Restaurando registro…','appRestaurar',r.id,r.versao);
+      if(!result||result.id!==r.id||result.excluido!==false) throw new Error('O servidor não confirmou a restauração.');
+      S.lixeira=S.lixeira.filter(item=>item.id!==r.id);render();
+      await recarregar();toast('Registro restaurado.');
+    }catch(e){toast(e.message);}
+  },
   admin:()=>abrirAdmin(),
   filaFotos:async()=>{
     try{S.filaFotos=await call('Carregando solicitações…','appListarValidacoesFotos');S.screen='filaFotos';render();}
@@ -1561,7 +1614,7 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
 <script>
 (() => {
   'use strict';
-  const VERSION = '2026.12.07.9';
+  const VERSION = '2026.12.07.10';
   const manual = document.getElementById('avManual');
   const panel = () => document.getElementById('avBoot');
   let ready = false;

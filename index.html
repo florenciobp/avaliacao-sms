@@ -218,6 +218,12 @@ body.avb-on main{padding-bottom:92px}
 .tab{flex:0 0 auto;background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;min-height:44px;font:inherit;font-size:13.5px;font-weight:700;color:var(--mute);display:flex;align-items:center;gap:6px;cursor:pointer}
 .tab.on{color:var(--navy);border-bottom-color:var(--ora)}.tab.err{color:#A61B1B}
 .tg2.g{background:#EEF1D7;color:#3F4A06}
+.apc{border:1px solid #D4D7E6;border-radius:12px;background:#fff;overflow:hidden}.apc.off{opacity:.62}.apc.err{border-color:#F7873B;box-shadow:0 0 0 2px #FDE7D8}
+.aph{display:flex;gap:10px;align-items:center;width:100%;padding:10px 12px;background:none;border:0;cursor:pointer;font:inherit;color:inherit}
+.apd{display:flex;flex-direction:column;gap:8px;padding:4px 12px 12px;border-top:1px solid #EAEBF3}
+.apb{display:inline-block;min-width:26px;text-align:center;font-size:11px;font-weight:700;border:1.5px solid;border-radius:6px;padding:2px 3px}
+.apt{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;font-size:12.5px;line-height:1.45}.apt small{display:block;font-size:11px;color:#5F68A3;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
+.aps{display:flex;flex-direction:column;gap:2px;font-size:11px;color:#5F68A3}.aps select{min-height:38px;padding:4px 6px;min-width:70px}
 </style>
 <style>
 #avManual[hidden],#avManual [hidden],#avBoot[hidden],#avBoot [hidden]{display:none!important}
@@ -277,7 +283,7 @@ body.avb-on main{padding-bottom:92px}
    · o preenchimento em andamento é salvo no celular a cada poucos segundos (não se perde se o navegador fechar). */
 const OFF = (function () {
   const API = 'https://script.google.com/macros/s/AKfycbxANod5YZVU2h4Pa7S1FS-cB_dp1q8JVUZORcdz4BGxgUo7K6ObaG55AMXSrQZkepuT/exec';
-  const LEITURA = ['appIniciar', 'appListar', 'appAbrir', 'appMidia', 'appInspUltima', 'appKitUltimo', 'appRevisoresListar',
+  const LEITURA = ['appIniciar', 'appListar', 'appAbrir', 'appMidia', 'appAprBase', 'appInspUltima', 'appKitUltimo', 'appRevisoresListar',
     'appAdminListar', 'appEmailsListar', 'appAdminVersao', 'appListarValidacoesFotos', 'appVerValidacaoFotos'];
   const SO_ONLINE = 'Sem internet: esta ação precisa de conexão. O que você preencher pode ser guardado e enviado depois.';
   let dbp = null, syncing = false, ultimoErro = '';
@@ -520,7 +526,20 @@ const OFF = (function () {
 
   /* ---------- pré-carga para uso offline ---------- */
   let preTs = 0;
-  function precarregar() {}
+  /* APR-base: guarda todas no celular depois da primeira abertura com internet, para a APR e o VCP funcionarem sem internet. */
+  function precarregar() {
+    setTimeout(async () => {
+      try {
+        const cfg = await get('cache', ckey('appIniciar', [])).catch(() => null), L = cfg && cfg.r && cfg.r.aprBases || [];
+        for (const b of L) {
+          if (!navigator.onLine) return;
+          const k = ckey('appAprBase', [b.c]), c = await get('cache', k).catch(() => null);
+          if (c && Date.now() - c.t < 7 * 864e5) continue;
+          try { const r = await rpc('appAprBase', [b.c], '', 20000); await put('cache', k, { t: Date.now(), r }); } catch (_) { return; }
+        }
+      } catch (_) {}
+    }, 4000);
+  }
   async function precarregarRegistros(lista) {
     if (Date.now() - preTs < 120000) return; preTs = Date.now();
     try {
@@ -613,7 +632,7 @@ const TK=(function(t){try{if(t){localStorage.setItem('avsms_tk',t);return t;}ret
 const LOGO_W='hub/braserv.png';
 const ST={RASCUNHO:{l:'Rascunho',bg:'#D4D7E6',dot:'#5F68A3'},EM_REVISAO:{l:'Em revisão',bg:'#D8E4F3',dot:'#3E7AC2'},PENDENTE:{l:'Devolvido',bg:'#FDE7D8',dot:'#F7873B'},VALIDADO:{l:'Validado',bg:'#EEF1D7',dot:'#A8B937'}};
 const ACAO={RASCUNHO:'Rascunho salvo',EM_REVISAO:'Enviado à revisão · assinado pelo autor',PENDENTE:'Devolvido com parecer',VALIDADO:'Validado · assinado pelo aprovador'};
-const SIG={fotografico:'RF',auditoria:'AC',apr:'APR',ambiente:'AI',perigos:'PR',eventos:'INV',criticos:'EC',preop:'IP',seguranca:'IS',extintores:'EX',autonomos:'CA',kitamb:'KA'};
+const SIG={fotografico:'RF',auditoria:'AC',apr:'APR',ambiente:'AI',perigos:'PR',eventos:'INV',criticos:'EC',preop:'IP',seguranca:'IS',extintores:'EX',autonomos:'CA',vcp:'VCP',kitamb:'KA'};
 const PAPEL={AUTOR:'Autor',REVISOR:'Revisor',AUTOR_REVISOR:'Autor e Revisor',ADMIN:'Admin'};
 const SEV=['I','II','III','IV','V'];
 const TONE={ok:['#EEF1D7','#A8B937'],mid:['#FAEED3','#E8AA21'],high:['#FDE7D8','#F7873B'],crit:['#F7873B','#F7873B'],none:['#fff','#D4D7E6']};
@@ -628,6 +647,7 @@ const fmtD=s=>s?String(s).slice(0,10).split('-').reverse().join('/'):'—';
 const fmtDT=iso=>{if(!iso)return'';const d=new Date(iso);return isNaN(d)?String(iso):d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});};
 const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const clone=o=>JSON.parse(JSON.stringify(o));
+const CENTRAL_URL='https://script.google.com/macros/s/AKfycbxbtNSiOquxJpSuxupt5fuJwNfw-Y20ox3lTSeQZTFmUBOomX6ey5yLIfaXb59X-omJ/exec?portal=1';
 const matOk=m=>/^\d{4,10}$/.test(String(m||''));
 
 function run(fn,...a){return OFF.run(fn,a);}
@@ -649,12 +669,14 @@ function visFields(mod,d){
 const foto15=dr=>dr.modulo==='auditoria'&&dr.dados.modalidade==='Remota'&&dr.dados.recurso==='Fotografias';
 function calc(mod,d){
   const APR=S.cfg.apr;
+  if(mod==='apr'&&d.base)return aprCalc(d);
   if(mod==='apr'&&d.frequencia&&d.severidade){const c=APR[d.frequencia][SEV.indexOf(d.severidade)];return{classe:c,big:c,label:{T:'Tolerável',M:'Moderado',NT:'Não tolerável'}[c],line:'Frequência '+d.frequencia+' × Severidade '+d.severidade};}
   if(mod==='perigos'&&['a','b','c','d','s'].every(k=>typeof d[k]==='number')){const p=d.a*d.b+d.c+d.d,nr=p*d.s;const c=nr<16?'Aceitável':nr<=34?'Moderado':nr<=60?'Significativo':'Intolerável';return{classe:c,big:'NR '+nr,label:c,line:'P = ('+d.a+'×'+d.b+') + '+d.c+' + '+d.d+' = '+p+' · NR = P × S = '+p+' × '+d.s+' = '+nr};}
   if(mod==='ambiente'&&['fr','ca','bf','po','ic','i','ex','pe'].every(k=>typeof d[k]==='number')){const p=d.fr+d.ca+d.bf+d.po+d.ic,g=d.i+d.ex+d.pe;return{classe:d.classe||'',big:'GS '+p*g,label:d.classe?'Classe F001: '+d.classe:'Confirme a classe na matriz F001',line:'P = FR+CA+BF+PO+IC = '+p+' · G = I+EX+PE = '+g};}
   if(ISP(mod))return calcInsp(mod,d);
   if(mod==='seguranca')return calcSeg(d);
   if(mod==='kitamb')return calcKit(d);
+  if(mod==='vcp')return vcpCalc(d);
   if(mod==='preop'){const it=d.itens||{},v=Object.values(it),tot=ck209().length,si=v.filter(x=>x==='S').length,n=v.filter(x=>x==='N').length,na=v.filter(x=>x==='NA').length;
     return{classe:n?'Significativo':v.length===tot?'Aceitável':'',big:v.length+'/'+tot,label:n?n+' item(ns) não conforme(s)':v.length===tot?'Sem não conformidades':'Itens respondidos',line:si+' Sim · '+n+' Não · '+na+' N/A · ID-209 Rev. 00'};}
   if(mod==='auditoria'){const ds=d.desvios||[];const n=ds.reduce((t,r)=>t+Number(r.pessoas||0),0);return{classe:'',big:String(n),label:n===1?'desvio comportamental':'desvios comportamentais',line:ds.length+' desvio(s) registrado(s)'+(ds.some(r=>r.critico)?' · inclui desvio crítico (RNC)':'')};}
@@ -665,10 +687,11 @@ function validar(dr){
   const need=(cond,label,key)=>{if(cond){miss.push(label);keys.push(key);}};
   need(!dr.app.nome,'Nome do responsável','nome');need(!dr.app.matricula,'Matrícula','matricula');
   need(!dr.regional,'Regional','regional');need(!dr.unidade,'Unidade','unidade');need(!dr.data,'Data','data');
-  visFields(dr.modulo,d).forEach(([k,l,kind,req])=>{if(k!=='fotos'&&req&&kind!=='checkbox'&&(d[k]===''||d[k]==null))need(true,l,k);});
+  visFields(dr.modulo,d).forEach(([k,l,kind,req])=>{if(dr.modulo==='apr'&&d.base&&AVSMS_LEG.includes(k))return;if(k!=='fotos'&&req&&kind!=='checkbox'&&(d[k]===''||d[k]==null))need(true,l,k);});
   if(miss.length)msgs.push('Preencha: '+miss.join(', ')+'.');
   if(dr.app.matricula&&!matOk(dr.app.matricula)){msgs.push('A matrícula deve ter de 4 a 10 dígitos.');keys.push('matricula');}
-  if(dr.modulo==='apr'){
+  if(dr.modulo==='apr'&&validarApr(dr,msgs,keys)){}
+  else if(dr.modulo==='apr'){
     if(d.intervencao==='Sim'&&!d.referencia){msgs.push('Informe o formulário e a referência da análise SGIP/CSB.');keys.push('referencia');}
     const c=calc('apr',d);if(c&&c.classe==='NT'&&!d.recomendacoes){msgs.push('APR não tolerável: informe as recomendações. O envio não autoriza a atividade.');keys.push('recomendacoes');}
   }
@@ -683,6 +706,7 @@ function validar(dr){
   if(ISP(dr.modulo))validarInsp(dr,msgs,keys);
   if(dr.modulo==='seguranca')validarSeg(dr,msgs,keys);
   if(dr.modulo==='kitamb')validarKit(dr,msgs,keys);
+  if(dr.modulo==='vcp')validarVcp(dr,msgs,keys);
   if(dr.modulo==='fotografico'){const fs=dr.app.fotos||[];if(!fs.length){msgs.push('ID-100: inclua ao menos uma foto.');keys.push('fotos');}const sem=fs.map((f,i)=>f.item?0:i+1).filter(Boolean);if(sem.length)msgs.push('ID-100: descreva o que mostra cada foto (item '+sem.map(n=>String(n).padStart(2,'0')).join(', ')+').');}
   if(dr.modulo==='auditoria'){
     if(d.equipe&&!d.equipe.toLowerCase().includes(S.cfg.email)){msgs.push('Inclua o seu e-mail na equipe de auditores.');keys.push('equipe');}
@@ -815,7 +839,7 @@ function vChecklist(ek){
   </div>`;}).join('')}`).join('')}`;
 }
 function vCalc(mod,d){
-  if(!['apr','perigos','ambiente','auditoria','preop'].includes(mod)&&!ISP(mod)&&mod!=='seguranca'&&mod!=='kitamb')return '';
+  if(!['apr','perigos','ambiente','auditoria','preop'].includes(mod)&&!ISP(mod)&&mod!=='seguranca'&&mod!=='kitamb'&&mod!=='vcp')return '';
   const r=calc(mod,d),t=TONE[r?toneOf(r.classe):'none'];
   let mx='';
   if(mod==='apr'){const A=S.cfg.apr;mx=`<div class="mx"><span class="hd"></span>${SEV.map(s=>`<span class="hd">${s}</span>`).join('')}${['A','B','C','D','E'].map(f=>`<span class="hd">${f}</span>${A[f].map((c,j)=>{const sel=d.frequencia===f&&d.severidade===SEV[j];return `<span style="background:${TONE[toneOf(c)][0]};box-shadow:inset 0 0 0 2px ${sel?'#293684':'transparent'};font-weight:${sel?800:500}">${c}</span>`;}).join('')}`).join('')}</div><span class="muted sm">Linhas: frequência · Colunas: severidade</span>`;}
@@ -848,8 +872,8 @@ function vForm(){
     ${fInput('app','nome','Nome do responsável',dr.app.nome,true,ek)}
     ${fInput('app','matricula','Matrícula',dr.app.matricula,true,ek,'text','numeric')}
     ${dr.modulo==='auditoria'?vDesvios():''}
-    <h3 class="sec">${dr.modulo==='preop'?'Identificação do equipamento':dr.modulo==='seguranca'?'Dados gerais · IT_SMS_007':dr.modulo==='kitamb'?'Lacre e responsável · IT_SMS_007 F3':ISP(dr.modulo)?'Dados gerais · '+esc(ISP(dr.modulo).processo):dr.modulo==='fotografico'?'Identificação do serviço · ID-100 Rev. 03':'Formulário oficial'}</h3>
-    ${dr.modulo==='kitamb'?vKit(ek):dr.modulo==='seguranca'?vSeg(ek):ISP(dr.modulo)?vInsp(ek):dr.modulo==='preop'?(()=>{const fs=visFields(dr.modulo,dr.dados),i=fs.findIndex(f=>f[0]==='anotacoes');return fs.slice(0,i).map(f=>fField(f,dr.dados[f[0]],ek)).join('')+vChecklist(ek)+'<h3 class="sec">Status do equipamento e assinaturas</h3>'+fs.slice(i).map(f=>fField(f,dr.dados[f[0]],ek)).join('');})():visFields(dr.modulo,dr.dados).map(f=>fField(f,dr.dados[f[0]],ek)).join('')}
+    <h3 class="sec">${dr.modulo==='preop'?'Identificação do equipamento':dr.modulo==='seguranca'?'Dados gerais · IT_SMS_007':dr.modulo==='kitamb'?'Lacre e responsável · IT_SMS_007 F3':dr.modulo==='vcp'?'Relatório de aplicação de VCP · PRO_SMS_003 F1 Rev. 08':ISP(dr.modulo)?'Dados gerais · '+esc(ISP(dr.modulo).processo):dr.modulo==='fotografico'?'Identificação do serviço · ID-100 Rev. 03':'Formulário oficial'}</h3>
+    ${dr.modulo==='vcp'?vVcp(ek):dr.modulo==='kitamb'?vKit(ek):dr.modulo==='seguranca'?vSeg(ek):ISP(dr.modulo)?vInsp(ek):dr.modulo==='preop'?(()=>{const fs=visFields(dr.modulo,dr.dados),i=fs.findIndex(f=>f[0]==='anotacoes');return fs.slice(0,i).map(f=>fField(f,dr.dados[f[0]],ek)).join('')+vChecklist(ek)+'<h3 class="sec">Status do equipamento e assinaturas</h3>'+fs.slice(i).map(f=>fField(f,dr.dados[f[0]],ek)).join('');})():dr.modulo==='apr'?vApr(ek):visFields(dr.modulo,dr.dados).map(f=>fField(f,dr.dados[f[0]],ek)).join('')}
     ${foto15(dr)?'':vEvid()}
     <div id="calc">${vCalc(dr.modulo,dr.dados)}</div>
   </main>
@@ -860,15 +884,18 @@ function dataRows(r){
   const d=r.dados,rows=[];
   S.cfg.campos[r.modulo].forEach(([k,l,kind,req])=>{
     if(k==='fotos')return;
+    if(r.modulo==='apr'&&d.base&&AVSMS_LEG.includes(k))return;
     let v=d[k];v=kind==='checkbox'?(v?'Sim':'Não'):kind==='date'?(v?fmtD(v):''):(v==null?'':String(v));
     if(v!==''||req)rows.push([l,v||'—']);
   });
   if(r.modulo==='preop'){const it=d.itens||{},ob=d.obsItens||{},nm={};(S.cfg.id209||[]).forEach(g=>g.comps.forEach(c=>c.itens.forEach(x=>nm[x[0]]=x[1])));
     const nao=Object.keys(it).filter(n=>it[n]==='N');rows.push(['Checklist ID-209',Object.keys(it).length+' de '+ck209().length+' itens respondidos · '+nao.length+' não conforme(s)']);
     nao.forEach(n=>rows.push(['Não conforme · '+n,(nm[n]||'')+'\n'+(ob[n]||'—')]));}
+  if(r.modulo==='apr')rowsApr(r,rows);
   if(ISP(r.modulo))rowsInsp(r,rows);
   if(r.modulo==='seguranca')rowsSeg(r,rows);
   if(r.modulo==='kitamb')rowsKit(r,rows);
+  if(r.modulo==='vcp')rowsVcp(r,rows);
   (d.desvios||[]).forEach((x,i)=>rows.push(['Desvio '+(i+1)+' · '+catNome(x.codigo),x.pessoas+' pessoa(s) · '+(x.descricao||'—')+'\nAção: '+(x.acao||'—')+(x.critico?'\nCrítico · RNC '+(x.rnc||'—'):'')]));
   return rows;
 }
@@ -973,14 +1000,19 @@ function vAdmin(){
   </main>`;
 }
 function vPinLogin(){
-  return `<div class="col10" id="pinLogin" style="gap:8px;margin-top:6px;background:#fff;border-radius:14px;padding:14px;border:1px solid #E3E6EF">
-    <b style="font-size:15px">Entrar com e-mail e PIN</b>
+  return `<div class="col10" style="gap:8px;margin-top:6px;background:#fff;border-radius:14px;padding:14px;border:2px solid #293684">
+    <b style="font-size:15px">Entrada única BRASERV</b>
+    <span class="muted sm">Use o mesmo e-mail e PIN do SMS Integra. Na Central de Acessos, toque em <b>App Avaliação SMS</b>.</span>
+    <a class="btn p" style="min-height:48px;display:flex;align-items:center;justify-content:center;text-decoration:none" href="${CENTRAL_URL}" target="_top" rel="noreferrer">Entrar pela Central de Acessos</a></div>
+  <details class="box" style="margin-top:8px"><summary class="lbl" style="cursor:pointer">Entrar com o PIN antigo do app (transição)</summary>
+  <div class="col10" id="pinLogin" style="gap:8px;margin-top:6px">
+    <b style="font-size:15px">Entrar com e-mail e PIN do app</b>
     <label class="fld lbl">E-mail<input class="inp" id="plEmail" type="email" inputmode="email" autocomplete="username" placeholder="seu e-mail de acesso"></label>
     <label class="fld lbl">PIN (6 números)<input class="inp" id="plPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="6" placeholder="••••••"></label>
     <button type="button" class="btn p" style="min-height:48px" data-a="pinEntrar">Entrar</button>
     <span class="muted sm">Ainda não tem PIN? Entre uma vez pelo link pessoal e crie o seu PIN na tela inicial.</span>
     <button type="button" class="btn" style="min-height:48px" data-a="linkEnviar">Não tenho o link: receber por e-mail</button>
-    <span class="muted sm">Digite o e-mail acima e toque no botão: o link chega no e-mail cadastrado (corporativo, se houver).</span></div>`;
+    <span class="muted sm">Digite o e-mail acima e toque no botão: o link chega no e-mail cadastrado (corporativo, se houver).</span></div></details>`;
 }
 function vPinHome(){
   const c=S.cfg;
@@ -1107,7 +1139,7 @@ $('#fileIn').addEventListener('change',fotosEscolhidas);$('#camIn').addEventList
 
 /* ---------- ações ---------- */
 function novoRascunho(m){const c=S.cfg;return{id:'',versao:0,modulo:m,regional:c.regionais.includes('*')?'':c.regionais[0],unidade:'',data:hoje(),titulo:'',
-  dados:m==='auditoria'?{equipe:c.email,desvios:[],diaSeguinte:false,condicaoCritica:false}:m==='kitamb'?{inspetor:c.nome,lacre:'',kit:{},kitOutros:[]}:m==='seguranca'?{formulario:'',itens:{},obsSec:{},inspetor:c.nome}:ISP(m)?{itens:{},linhas:[],inspetor:c.nome}:m==='preop'?{equipamento:'Equipamento sobre rodas',tag:'UC-01',itens:{},obsItens:{},nivelAnterior:false,operador:c.nome,dataOperador:hoje()}:{},app:{nome:c.nome,matricula:c.matricula,fotos:[]}};}
+  dados:m==='vcp'?{proc:{codigo:'',titulo:''},aprBase:'',funcaoVer:'',modo:'Campo',q:{},qObs:{},melhorias:'',execs:[vcpNovoExec()],desvios:[],propostas:[],req:[],contratante:false,tlt:{ativo:false,responsavel:'',data:'',pontos:[],participantes:[]}}:m==='auditoria'?{equipe:c.email,desvios:[],diaSeguinte:false,condicaoCritica:false}:m==='kitamb'?{inspetor:c.nome,lacre:'',kit:{},kitOutros:[]}:m==='seguranca'?{formulario:'',itens:{},obsSec:{},inspetor:c.nome}:ISP(m)?{itens:{},linhas:[],inspetor:c.nome}:m==='preop'?{equipamento:'Equipamento sobre rodas',tag:'UC-01',itens:{},obsItens:{},nivelAnterior:false,operador:c.nome,dataOperador:hoje()}:{},app:{nome:c.nome,matricula:c.matricula,fotos:[]}};}
 function payload(enviar){const d=S.draft;return{id:d.id,versao:d.versao,modulo:d.modulo,regional:d.regional,unidade:d.unidade,data:d.data,titulo:d.titulo,dados:d.dados,
   app:{nome:d.app.nome,matricula:d.app.matricula,fotos:d.app.fotos.map(f=>({id:f.id,mini:f.mini,item:f.item||''}))},enviar};}
 async function abrir(id,keepPdf){if(OFF.local(id))return OFF.aposGuardar(id);
@@ -1234,7 +1266,7 @@ const A={
   home:async()=>{S.screen='home';S.sheet=null;S.draft=null;render();await recarregar();render(true);},
   queue:()=>{S.fSt='EM_REVISAO';render(true);},
   fst:d=>{S.fSt=d.v;render(true);},fmod:d=>{S.fMod=d.v;render(true);},
-  novo:d=>{S.draft=novoRascunho(d.m);if(d.f&&S.draft.dados)S.draft.dados.formulario=d.f;S.errs=[];S.errKeys=[];S.parecer='';S.screen='form';render();},
+  novo:d=>{S.aprAvulsa=false;S.aprQ='';S.aprQ2='';S.aprOpen={};S.aprF='Todos';S.draft=novoRascunho(d.m);if(d.f&&S.draft.dados)S.draft.dados.formulario=d.f;S.errs=[];S.errKeys=[];S.parecer='';S.screen='form';render();},
   abrir:d=>abrir(d.id),
   reg:d=>{S.draft.regional=d.v;render(true);},
   pick:d=>{const def=S.cfg.campos[S.draft.modulo].find(f=>f[0]===d.k)||S.cfg.campos.kitamb.find(f=>f[0]===d.k);const v=def[4][Number(d.i)];S.draft.dados[d.k]=S.draft.dados[d.k]===v?'':v;
@@ -1265,6 +1297,7 @@ const A={
     const dados=clone(r.dados);['calculo','app','parecer','autorAuditoria','regionalAuditoria'].forEach(k=>delete dados[k]);
     S.draft={id:r.id,versao:r.versao,modulo:r.modulo,regional:r.regional,unidade:r.unidade,data:r.data,titulo:r.titulo,dados,
       app:{nome:a.nome||S.cfg.nome,matricula:a.matricula||S.cfg.matricula,fotos:(a.fotos||[]).map(f=>({id:f.id,mini:f.mini,url:f.url,item:f.item||'',src:src[f.id]||''}))}};
+    S.aprAvulsa=false;S.aprOpen={};S.aprF='Todos';S.aprQ2='';
     S.parecer=r.status==='PENDENTE'?(r.dados.parecer||''):'';S.errs=[];S.errKeys=[];S.screen='form';render();
   },
   devolver:()=>{S.sheet={t:'devolver'};renderSheet();},
@@ -1342,6 +1375,266 @@ document.addEventListener('input',e=>{
   else if(t.dataset.ml!=null&&S.mails){S.mails.regras[Number(t.dataset.ml)][t.dataset.mk]=t.value;}
   else if(t.dataset.fi!=null){const f=S.draft.app.fotos[Number(t.dataset.fi)];if(f)f.item=t.value;}
   else if(t.dataset.ck!=null){(S.draft.dados.obsItens=S.draft.dados.obsItens||{})[t.dataset.ck]=t.value;const w=t.closest('.err');if(w)w.classList.remove('err');}
+});
+/* ---------- APR a partir das APRs já realizadas (APR-base · PRO_SMS_009) ---------- */
+S.aprB={};S.aprOpen={};S.aprF='Todos';S.aprQ='';S.aprAvulsa=false;
+const APR_DIM=['Pessoas','Instalações','Meio ambiente','Imagem'],APR_DIMC=['P','I','MA','Im'];
+const aprCls=(f,s)=>f&&s?S.cfg.apr[f][SEV.indexOf(s)]:'';
+const aprOrd={'':0,T:1,M:2,NT:3};
+const brISO=s=>{const m=String(s||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):'';};
+function aprLinha(x){const b=S.aprB[S.draft?S.draft.dados.base:'']||null,it=x.b>=0&&b?b.it[x.b]:null;
+  return it?{perigo:it[0],risco:it[1],causas:it[2],cons:it[3],salv:it[4],recBase:it[5],fBase:it[6],sBase:[it[7],it[8],it[9],it[10]],cenBase:it[11],etapa:it[12]||'',novo:false}
+    :{perigo:x.perigo||'',risco:x.risco||'',causas:x.causas||'',cons:x.cons||'',salv:x.salv||'',recBase:'',fBase:'',sBase:['','','',''],cenBase:'',etapa:x.etapa||'',novo:true};}
+function aprCalc(d,base){
+  const L=(d.cenarios||[]).filter(x=>x.ap);let t=0,m=0,nt=0,pior='',inc=0;
+  L.forEach(x=>{const rs=x.s.map(s=>aprCls(x.f,s));if(!x.f||x.s.some(s=>!s))inc++;const c=rs.reduce((a,b)=>aprOrd[b]>aprOrd[a]?b:a,'');if(c==='T')t++;else if(c==='M')m++;else if(c==='NT')nt++;if(aprOrd[c]>aprOrd[pior])pior=c;});
+  const fora=(d.cenarios||[]).length-L.length;
+  return{classe:pior,big:pior||'—',label:pior?{T:'Tolerável',M:'Moderado',NT:'Não tolerável'}[pior]+' · pior classe':'Avalie os cenários',
+    line:'APR-base '+d.base+' · '+L.length+' cenário(s): '+t+' T · '+m+' M · '+nt+' NT'+(fora?' · '+fora+' não aplicável(is)':'')+(inc?' · '+inc+' incompleto(s)':''),t,m,nt,inc};
+}
+async function aprCarregar(c){if(S.aprB[c])return S.aprB[c];const b=await call('Carregando APR-base…','appAprBase',c);S.aprB[c]=b;return b;}
+function aprUsar(b){
+  const d=S.draft.dados,mt=b.meta||{};
+  d.base=b.c;d.modelo=b.f==='F2'?'F2 — Instalação/Sistema':'F1 — Atividade';d.intervencao=b.int||'Não';
+  d.referencia='PRO_SMS_009 '+(b.f||'F1')+' · APR-base '+b.c+' (revisada em '+(b.rev||'—')+')';
+  d.cab={atividade:b.t,tarefa:b.tarefa||'',poco:'',csb:mt.csb||'N/A',fh:mt.fh||'N/A',geo:mt.geo||'N/A',incertezas:mt.incertezas||'N/A',kick:mt.kick||'N/A',blowout:mt.blowout||'N/A',
+    statusNormas:mt.statusNormas||'N/A',nivelGerencial:mt.nivelGerencial||'N/A',participantes:mt.participantes||'',aprovador:b.ap||'',gerencia:b.ger||'',validade:brISO(b.val)};
+  d.equipe=(b.eq||[]).map(e=>({nome:e[0],empresa:e[1],formacao:e[2]}));
+  d.cenarios=b.it.map((it,i)=>({b:i,ap:true,f:it[6],s:[it[7],it[8],it[9],it[10]],rec:'',obs:''}));
+  AVSMS_LEG.forEach(k=>{if(k in d)d[k]='';});
+  S.draft.titulo=('APR · '+b.c+' · '+b.t).slice(0,160);S.aprOpen={};S.aprF='Todos';
+}
+const AVSMS_LEG=['cenario','causas','consequencias','salvaguardas','dimensao','frequencia','severidade','recomendacoes'];
+function vAprPicker(){
+  const q=S.aprQ.toLowerCase(),L=(S.cfg.aprBases||[]).filter(b=>!q||(b.c+' '+b.t).toLowerCase().includes(q));
+  return `<div class="note b"><b>Partir de uma APR já realizada</b>Escolha a APR-base (PRO_SMS_009 assinada). Os cenários, salvaguardas e recomendações vêm da base; no local você confirma o que se aplica, reavalia frequência e severidade, acrescenta recomendações e inclui cenários novos. A emissão sai no leiaute do PRO_SMS_009 F1.</div>
+  <input class="inp" id="aprQ" placeholder="Buscar por código ou atividade (ex.: SPT-005, pistoneio, cimentação)" value="${esc(S.aprQ)}">
+  <div class="col10" style="gap:6px;max-height:420px;overflow:auto">${L.map(b=>`<button type="button" class="box" data-a="aprBase" data-c="${esc(b.c)}" style="text-align:left;cursor:pointer;gap:3px"><b style="font-size:14px">${esc(b.c)} · ${esc(b.t)}</b><span class="muted sm">${b.f} · ${b.n} cenário(s) · intervenção em poço: ${esc(b.int||'—')} · revisada em ${esc(b.rev||'—')}${b.val?' · validade '+esc(b.val):''}</span></button>`).join('')||'<span class="muted sm">Nenhuma APR-base encontrada.</span>'}</div>
+  <button type="button" class="lnk" data-a="aprAvulsa">Preencher cenário único sem APR-base (modelo anterior)</button>`;
+}
+function aprSel(cls,attr,val,opts,lbl){return `<label class="aps"><small>${lbl}</small><select class="inp ${cls}" ${attr}><option value="">—</option>${opts.map(o=>`<option ${o===val?'selected':''}>${o}</option>`).join('')}</select></label>`;}
+function vAprCard(x,i,ek){
+  const l=aprLinha(x),rs=x.s.map(s=>aprCls(x.f,s)),pior=rs.reduce((a,b)=>aprOrd[b]>aprOrd[a]?b:a,''),open=!!S.aprOpen[i],alt=!l.novo&&(x.f!==l.fBase||x.s.some((s,k)=>s!==l.sBase[k]));
+  const badge=r=>`<span class="apb" style="background:${TONE[toneOf(r)][0]};border-color:${TONE[toneOf(r)][1]}">${r||'—'}</span>`;
+  const t=s=>esc(s||'—').replace(/\n/g,'<br>');
+  return `<div class="apc ${x.ap?'':'off'} ${ek.has('apr:'+i)?'err':''}" id="apc${i}">
+    <button type="button" class="aph" data-a="aprx" data-i="${i}" aria-expanded="${open}"><span class="grow col10" style="gap:2px;text-align:left"><b style="font-size:13.5px">${l.novo?'Novo':'Cen '+esc(l.cenBase||i+1)} · ${esc((l.perigo||'—').split('\n')[0])}</b><span class="muted sm">${esc((l.risco||'—').replace(/\n/g,' ').slice(0,140))}</span></span>
+    <span class="row" style="gap:3px;flex:none">${x.ap?rs.map((r,k)=>`<span title="${APR_DIM[k]}">${badge(r)}</span>`).join(''):'<span class="muted sm">Não se aplica</span>'}</span></button>
+    ${open?`<div class="apd">
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="chip ${x.ap?'on':''}" data-a="aprAp" data-i="${i}" data-v="1">Aplica-se</button><button type="button" class="chip ${!x.ap?'on':''}" data-a="aprAp" data-i="${i}" data-v="0">Não se aplica</button>${alt?'<span class="muted sm">Reavaliado (base: '+esc(l.fBase)+' · '+esc(l.sBase.join('/'))+')</span>':''}${l.novo?`<button type="button" class="lnk" data-a="aprDel" data-i="${i}">Remover cenário</button>`:''}</div>
+      ${l.novo?['perigo|Aspecto / perigo','risco|Risco','causas|Causas','cons|Impactos / consequências','salv|Detecção (D) · salvaguardas (SP/SM)','etapa|Etapa (opcional)'].map(p=>{const[k,lb]=p.split('|');return `<label class="lbl">${lb}${k!=='etapa'&&k!=='causas'?' *':''}</label><textarea class="inp" rows="2" data-cn="${i}" data-ck2="${k}">${esc(x[k]||'')}</textarea>`;}).join('')
+        :`<div class="apt"><div><small>Causas</small>${t(l.causas)}</div><div><small>Impactos / consequências</small>${t(l.cons)}</div><div><small>Detecção · salvaguardas</small>${t(l.salv)}</div><div><small>Recomendações da APR-base</small>${t(l.recBase)}</div></div>`}
+      ${x.ap?`<div class="row" style="gap:6px;flex-wrap:wrap">${aprSel('apf',`data-cf="${i}"`,x.f,['A','B','C','D','E'],'Freq.')}${x.s.map((s,k)=>aprSel('apf',`data-cs="${i}" data-k="${k}"`,s,SEV,'S · '+APR_DIM[k])).join('')}</div>
+      <label class="lbl">Recomendação adicional / controle no local${pior==='NT'?' * (cenário não tolerável)':''}</label><textarea class="inp" rows="2" data-cr="${i}">${esc(x.rec||'')}</textarea>`:''}
+      <label class="lbl">Observação${x.ap?'':' (motivo de não se aplicar)'}</label><input class="inp" data-co="${i}" value="${esc(x.obs||'')}" maxlength="600">
+    </div>`:''}</div>`;
+}
+function vApr(ek){
+  const dr=S.draft,d=dr.dados,legado=!d.base&&(S.aprAvulsa||AVSMS_LEG.some(k=>d[k]));
+  if(!d.base&&!legado)return vAprPicker();
+  if(legado)return `<button type="button" class="lnk" data-a="aprTrocar">Usar uma APR-base (análises já realizadas)</button>`+visFields(dr.modulo,d).map(f=>fField(f,d[f[0]],ek)).join('');
+  const b=S.aprB[d.base];
+  if(!b){aprCarregar(d.base).then(()=>render(true)).catch(e=>toast(e.message));return '<div class="empty">Carregando APR-base…</div>';}
+  const c=d.cab||(d.cab={}),ac=(k,l,req,long)=>fWrap('cab:'+k,l,req,long?`<textarea class="inp" rows="2" data-ac="${k}">${esc(c[k]||'')}</textarea>`:`<input class="inp" data-ac="${k}" value="${esc(c[k]||'')}">`,ek);
+  const C=d.cenarios||[],r=aprCalc(d),flt={Todos:()=>true,'M e NT':x=>x.ap&&x.s.some(s=>['M','NT'].includes(aprCls(x.f,s))),'Não se aplica':x=>!x.ap,'Incompletos':x=>x.ap&&(!x.f||x.s.some(s=>!s))};
+  const vis=C.map((x,i)=>[x,i]).filter(([x])=>(flt[S.aprF]||flt.Todos)(x)).filter(([x])=>{if(!S.aprQ2)return true;const l=aprLinha(x);return (l.perigo+' '+l.risco+' '+l.causas).toLowerCase().includes(S.aprQ2.toLowerCase());});
+  let et=null;const cards=vis.map(([x,i])=>{const l=aprLinha(x);let h='';if(l.etapa&&l.etapa!==et){et=l.etapa;h=`<div class="cks">${esc(l.etapa)}</div>`;}return h+vAprCard(x,i,ek);}).join('');
+  return `<div class="box" style="gap:4px"><div class="row sb"><b>APR-base ${esc(b.c)}</b><button type="button" class="lnk" data-a="aprTrocar">Trocar</button></div><span class="muted sm">${esc(b.t)} · PRO_SMS_009 ${esc(b.f)} · revisada em ${esc(b.rev||'—')}${b.val?' · validade '+esc(b.val):''} · ${b.it.length} cenário(s) · fonte: ${esc(b.src||'')}</span></div>
+  ${fField(S.cfg.campos.apr.find(f=>f[0]==='intervencao'),d.intervencao,ek)}
+  ${ac('atividade','Padrão / atividade',true)}${ac('tarefa','Tarefa / escopo no local',false,true)}${ac('poco','Poço / locação',false)}
+  ${ac('participantes','Participantes da análise (nomes e funções)',true,true)}
+  <details class="box" ${ek.has('cab:csb')?'open':''}><summary class="lbl" style="cursor:pointer">Elementos obrigatórios SGIP (CSB, fatores humanos, riscos geológicos, incertezas, kick, blowout)</summary>
+  ${ac('csb','Integridade dos elementos do CSB')}${ac('fh','Fatores humanos (cenários)')}${ac('geo','Riscos geológicos')}${ac('incertezas','Incertezas do poço')}${ac('kick','Kick')}${ac('blowout','Blowout')}${ac('statusNormas','Status do projeto/operações em relação às normas e padrões')}${ac('nivelGerencial','Nível gerencial recomendado para aprovação')}
+  ${fField(S.cfg.campos.apr.find(f=>f[0]==='referencia'),d.referencia,ek)}
+  <span class="muted sm">Lista de apoio SGIP: H2S/CO2 na superfície · NORM · poços HPHT · janela operacional estreita · obstáculos de superfície/subsuperfície · operações conjuntas · colisão entre poços · área remota · novas tecnologias · perda de circulação · prisão diferencial · shallow hazards · zonas depletadas · zonas sobrepressurizadas por injeção próxima.</span></details>
+  <h3 class="sec">Cenários (${C.length})</h3>
+  <div class="row" style="gap:6px;flex-wrap:wrap">${Object.keys(flt).map(k=>`<button type="button" class="chip ${S.aprF===k?'on':''}" data-a="aprFlt" data-v="${k}">${k}</button>`).join('')}<button type="button" class="chip" data-a="aprTodosAp">Todos aplicáveis</button></div>
+  <input class="inp" id="aprQ2" placeholder="Filtrar cenários por palavra" value="${esc(S.aprQ2||'')}">
+  <span class="muted sm">${esc(r.line)} · Toque no cenário para avaliar. Siglas: P pessoas · I instalações · MA meio ambiente · Im imagem.</span>
+  <div class="col10" style="gap:6px">${cards||'<span class="muted sm">Nenhum cenário neste filtro.</span>'}</div>
+  <button type="button" class="btn" data-a="aprNovo">Incluir cenário novo</button>
+  <h3 class="sec">Aprovação e equipe técnica</h3><span class="muted sm">A equipe vem da APR-base; ajuste para quem participou desta avaliação.</span>
+  ${ac('aprovador','Aprovador')}${ac('gerencia','Gerência')}${fWrap('cab:validade','Validade',false,`<input class="inp" type="date" data-ac="validade" value="${esc(c.validade||'')}">`,ek)}
+  <div class="col10" style="gap:6px">${(d.equipe||[]).map((e,i)=>`<div class="row" style="gap:6px;flex-wrap:wrap"><input class="inp" style="flex:2;min-width:150px" placeholder="Nome / matrícula" data-eq="${i}" data-ek="nome" value="${esc(e.nome)}"><input class="inp" style="flex:1;min-width:110px" placeholder="Empresa" data-eq="${i}" data-ek="empresa" value="${esc(e.empresa)}"><input class="inp" style="flex:1.4;min-width:120px" placeholder="Formação" data-eq="${i}" data-ek="formacao" value="${esc(e.formacao)}"><button type="button" class="lnk" data-a="eqDel" data-i="${i}">Remover</button></div>`).join('')}
+  <button type="button" class="lnk" data-a="eqAdd">Incluir pessoa na equipe técnica</button></div>`;
+}
+function validarApr(dr,msgs,keys){
+  const d=dr.dados,c=d.cab||{};if(!d.base)return false;
+  if(!c.atividade){msgs.push('Informe o padrão / atividade.');keys.push('cab:atividade');}
+  if(!c.participantes){msgs.push('Informe os participantes da análise.');keys.push('cab:participantes');}
+  if(d.intervencao==='Sim'&&!d.referencia){msgs.push('Informe a referência SGIP/CSB.');keys.push('referencia');}
+  const C=d.cenarios||[];if(!C.some(x=>x.ap))msgs.push('Ao menos um cenário precisa ser aplicável.');
+  const inc=[],nt=[],nv=[];C.forEach((x,i)=>{if(!x.ap)return;const l=aprLinha(x);if(!x.f||x.s.some(s=>!s)){inc.push(i);keys.push('apr:'+i);}if(x.s.some(s=>aprCls(x.f,s)==='NT')&&!x.rec){nt.push(i);keys.push('apr:'+i);}if(l.novo&&(!l.perigo||!l.risco||!l.cons||!l.salv)){nv.push(i);keys.push('apr:'+i);}});
+  if(inc.length)msgs.push('Informe frequência e as quatro severidades de '+inc.length+' cenário(s) (filtro “Incompletos”).');
+  if(nt.length)msgs.push('Cenário não tolerável sem recomendação adicional ('+nt.length+'). O envio não autoriza a atividade.');
+  if(nv.length)msgs.push('Complete perigo, risco, consequências e salvaguardas dos cenários novos.');
+  return true;
+}
+function rowsApr(r,rows){
+  const d=r.dados,b=S.aprB[d.base];if(!d.base)return;
+  const c=d.cab||{};rows.push(['APR-base',d.base+(b?' · '+b.t:'')+' · revisada em '+(d.baseRev||'—')]);
+  [['Padrão / atividade',c.atividade],['Tarefa / local',c.tarefa],['Poço / locação',c.poco],['Participantes',c.participantes],['Aprovador',c.aprovador],['Validade',c.validade?fmtD(c.validade):'']].forEach(x=>{if(x[1])rows.push(x);});
+  if(!b){run('appAprBase',d.base).then(x=>{S.aprB[d.base]=x;if(S.screen==='detail')render(true);}).catch(()=>{});return;}
+  (d.cenarios||[]).forEach((x,i)=>{if(!x.ap)return;const it=x.b>=0?b.it[x.b]:null,rs=x.s.map(s=>aprCls(x.f,s));if(!rs.some(z=>z==='M'||z==='NT')&&!x.rec&&!(it===null))return;
+    rows.push([(it?'Cen '+it[11]:'Cenário novo')+' · '+rs.join('/'),String(it?it[0]+' — '+it[1]:(x.perigo||'')+' — '+(x.risco||'')).replace(/\n/g,' ')+(x.rec?'\nRecomendação local: '+x.rec:'')]);});
+  const fora=(d.cenarios||[]).filter(x=>!x.ap).length;if(fora)rows.push(['Não aplicáveis',fora+' cenário(s) da base']);
+}
+Object.assign(A,{
+  aprBase:async d=>{try{const b=await aprCarregar(d.c);aprUsar(b);S.aprAvulsa=false;render();}catch(e){toast(e.message);}},
+  aprAvulsa:()=>{S.aprAvulsa=true;render(true);},
+  aprTrocar:()=>{const d=S.draft.dados;if(d.base&&!confirm('Trocar a APR-base descarta a avaliação dos cenários deste rascunho. Continuar?'))return;['base','cab','cenarios','equipe','baseRev','baseVal'].forEach(k=>delete d[k]);S.aprAvulsa=false;render();},
+  aprx:d=>{const i=Number(d.i);S.aprOpen[i]=!S.aprOpen[i];render(true);},
+  aprAp:d=>{const x=S.draft.dados.cenarios[Number(d.i)];x.ap=d.v==='1';render(true);},
+  aprDel:d=>{if(confirm('Remover este cenário novo?')){S.draft.dados.cenarios.splice(Number(d.i),1);S.aprOpen={};render(true);}},
+  aprNovo:()=>{const C=S.draft.dados.cenarios;C.push({b:-1,ap:true,f:'',s:['','','',''],perigo:'',risco:'',causas:'',cons:'',salv:'',etapa:'',rec:'',obs:''});S.aprF='Todos';S.aprQ2='';S.aprOpen={[C.length-1]:true};render(true);const el=document.getElementById('apc'+(C.length-1));if(el)el.scrollIntoView({block:'center'});},
+  aprFlt:d=>{S.aprF=d.v;render(true);},
+  aprTodosAp:()=>{(S.draft.dados.cenarios||[]).forEach(x=>x.ap=true);render(true);},
+  eqAdd:()=>{(S.draft.dados.equipe=S.draft.dados.equipe||[]).push({nome:'',empresa:'BRASERV PETROLEO',formacao:''});render(true);},
+  eqDel:d=>{S.draft.dados.equipe.splice(Number(d.i),1);render(true);}
+});
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='aprQ'){S.aprQ=t.value;const p=t.selectionStart;render(true);const n=$('#aprQ');if(n){n.focus();n.setSelectionRange(p,p);}return;}
+  if(t.id==='aprQ2'){S.aprQ2=t.value;const p=t.selectionStart;render(true);const n=$('#aprQ2');if(n){n.focus();n.setSelectionRange(p,p);}return;}
+  if(!S.draft||!t.dataset)return;const d=S.draft.dados;
+  if(t.dataset.ac!=null){(d.cab=d.cab||{})[t.dataset.ac]=t.value;const w=t.closest('.err');if(w)w.classList.remove('err');}
+  else if(t.dataset.cr!=null){d.cenarios[Number(t.dataset.cr)].rec=t.value;}
+  else if(t.dataset.co!=null){d.cenarios[Number(t.dataset.co)].obs=t.value;}
+  else if(t.dataset.cn!=null){d.cenarios[Number(t.dataset.cn)][t.dataset.ck2]=t.value;}
+  else if(t.dataset.eq!=null){d.equipe[Number(t.dataset.eq)][t.dataset.ek]=t.value;}
+});
+document.addEventListener('change',e=>{const t=e.target;if(!S.draft||!t.dataset)return;const d=S.draft.dados;
+  if(t.dataset.cf!=null){d.cenarios[Number(t.dataset.cf)].f=t.value;render(true);}
+  else if(t.dataset.cs!=null){d.cenarios[Number(t.dataset.cs)].s[Number(t.dataset.k)]=t.value;render(true);}
+});
+/* ---------- VCP · Verificação de Conformidade com o Procedimento (PRO_SMS_003 F1 Rev. 08 + F4 Rev. 02) ---------- */
+S.vcpOpen={};
+const VCPC=()=>S.cfg.vcp;
+function vcpApto(x){const q2=VCPC().q2;if(!x.treinado||!q2.every(([k])=>x.r&&x.r[k]))return '';return x.treinado==='N'||q2.some(([k])=>x.r[k]==='S')?'NÃO APTO':'APTO';}
+function vcpCalc(d){
+  const E=(d.execs||[]).filter(x=>x.nome),R=E.map(vcpApto),ap=R.filter(x=>x==='APTO').length,na=R.filter(x=>x==='NÃO APTO').length,av=ap+na,q=d.q||{};
+  const respQ=VCPC().q1.every(([k])=>q[k]),rev=['1.1','1.2','1.3'].some(k=>q[k]==='N')||q['1.4']==='S',ia=av?Math.round(ap/av*100):null;
+  return{classe:na?'Significativo':rev?'Moderado':respQ&&av?'Aceitável':'',big:av?ap+'/'+av:'—',label:na?na+' não apto(s) · TLT obrigatório':av?'executante(s) apto(s)':'Avalie os executantes',
+    line:(ia!=null?'IAPTO '+ia+'% · ':'')+'Padrão '+(respQ?(rev?'precisa ser revisado (registre a proposta de alteração)':'adequado'):'em avaliação')+' · '+E.length+' executante(s)',naoAptos:na,revisar:rev};
+}
+function vcpSet(path,val){const p=path.split('|');let o=S.draft.dados;for(let i=0;i<p.length-1;i++){const k=/^\d+$/.test(p[i])?Number(p[i]):p[i];if(o[k]==null)o[k]={};o=o[k];}o[p[p.length-1]]=val;}
+function vcpSN(path,v,inv){return `<div class="seg" role="group">${[['S','Sim'],['N','Não']].map(([k,l])=>`<button type="button" class="${(k==='S')!==!!inv?'s':'n'} ${v===k?'on':''}" data-a="vcpv" data-p="${esc(path)}" data-v="${k}" aria-pressed="${v===k}">${l}</button>`).join('')}</div>`;}
+function vcpIn(path,val,ph,long,extra){return long?`<textarea class="inp" rows="2" data-vc="${esc(path)}" placeholder="${esc(ph||'')}" ${extra||''}>${esc(val||'')}</textarea>`:`<input class="inp" data-vc="${esc(path)}" placeholder="${esc(ph||'')}" value="${esc(val||'')}" ${extra||''}>`;}
+function vcpNovoExec(){return{nome:'',matricula:'',funcao:'',turma:'',treinado:'',r:{},obs:''};}
+function vcpReqDaBase(b){
+  const vis=new Set(),out=[];
+  (b.it||[]).forEach(it=>{let buf='';String(it[4]||'').replace(/\((D|SP|SM)\)[.;,]?[ \t]*/g,'($1)\n').split('\n').forEach(l=>{const t=l.trim();if(!t)return;buf=(buf?buf+' ':'')+t;const m=/\((D|SP|SM)\)\s*$/.exec(buf);if(!m)return;
+    const x=buf.replace(/^[*•\-\s]+/,'').replace(/^(SP|SM)\s+/,'').replace(/\s+/g,' ').replace(/\s*\((D|SP|SM)\)\s*$/,'').trim();buf='';if(m[1]==='D'||x.length<3)return;const k=x.toLowerCase();if(vis.has(k))return;vis.add(k);out.push(x+' ('+m[1]+')');});});
+  return out.slice(0,80);
+}
+function vVcp(ek){
+  const d=S.draft.dados,V=VCPC(),c=vcpCalc(d);d.q=d.q||{};d.qObs=d.qObs||{};d.execs=d.execs||[];d.proc=d.proc||{codigo:'',titulo:''};
+  const cat=V.cat.find(x=>x[0]===d.proc.codigo&&x[1]===d.proc.titulo);
+  const E=ek,er=k=>E.has(k)?'err':'';
+  let h=`<div class="note b"><b>VCP · PRO_SMS_003 Rev. 10</b>Verifique, em campo e junto ao equipamento, se o executante cumpre o padrão da tarefa crítica e se o padrão está adequado. Qualquer SIM na avaliação do executante = não apto: ele só executa a tarefa após o TLT (F4), registrado neste mesmo envio.</div>
+  <h3 class="sec">Procedimento crítico verificado</h3>
+  <div class="fld ${er('vcp:proc')}"><label class="lbl">Procedimento do cronograma (PRO_SMS_003 F3) *</label><select class="inp" data-a2="vcpCat"><option value="">— escolha —</option>${V.cat.map((x,i)=>`<option value="${i}" ${cat===x?'selected':''}>${esc(x[0]+' – '+x[1])}</option>`).join('')}<option value="o" ${!cat&&(d.proc.codigo||d.proc.titulo)?'selected':''}>Outro procedimento crítico (informar)</option></select></div>
+  ${!cat&&(d.proc.codigo||d.proc.titulo||S.vcpOutro)?`<div class="row" style="gap:6px;flex-wrap:wrap"><div class="fld ${er('vcp:proc')}" style="flex:1;min-width:120px"><label class="lbl">Código *</label>${vcpIn('proc|codigo',d.proc.codigo,'Ex.: PRO_SPT_05')}</div><div class="fld ${er('vcp:proc')}" style="flex:3;min-width:200px"><label class="lbl">Título *</label>${vcpIn('proc|titulo',d.proc.titulo,'Título do procedimento')}</div></div>`:''}
+  <div class="fld"><label class="lbl">APR-base da atividade (fonte dos requisitos de segurança)</label><select class="inp" data-a2="vcpApr"><option value="">— nenhuma —</option>${(S.cfg.aprBases||[]).map(b=>`<option value="${esc(b.c)}" ${d.aprBase===b.c?'selected':''}>${esc(b.c+' · '+b.t)}</option>`).join('')}</select></div>
+  <h3 class="sec">Verificador e aplicação</h3>
+  <span class="muted sm">Verificador: ${esc(S.draft.app.nome||'—')} (responsável acima). Deve ser treinado na metodologia de VCP.</span>
+  <div class="fld ${er('vcp:funcaoVer')}"><label class="lbl">Função do verificador *</label><div class="chips">${V.funcoes.map(f=>`<button type="button" class="chip ${d.funcaoVer===f?'on':''}" data-a="vcpPick" data-p="funcaoVer" data-v="${esc(f)}">${esc(f)}</button>`).join('')}</div></div>
+  <div class="fld ${er('vcp:modo')}"><label class="lbl">Aplicação *</label><div class="chips">${['Campo','Simulação'].map(f=>`<button type="button" class="chip ${d.modo===f?'on':''}" data-a="vcpPick" data-p="modo" data-v="${f}">${f==='Campo'?'Em campo, junto ao equipamento':'Por simulação'}</button>`).join('')}</div></div>
+  ${d.modo==='Simulação'?`<div class="fld ${er('vcp:justSim')}"><label class="lbl">Justificativa da simulação *</label>${vcpIn('justSim',d.justSim,'Situação operacional ou de SMS que impede a execução real',true)}</div>`:''}
+  <h3 class="sec">1 · Qualidade do padrão</h3>
+  ${V.q1.map(([k,t])=>{const inv=k==='1.4';const v=d.q[k];return `<div class="box ${er('vcp:q'+k)}" style="gap:6px"><div class="row sb" style="gap:10px;align-items:flex-start"><span style="flex:1"><b>${k}</b> ${esc(t)}</span>${vcpSN('q|'+k,v,inv)}</div>
+    ${inv?(v==='S'?`<label class="lbl">Pontos de melhoria *</label>${vcpIn('melhorias',d.melhorias,'O que melhorar no padrão',true)}`:''):(v==='N'?vcpIn('qObs|'+k,d.qObs[k],'Observação (obrigatória quando NÃO)'):vcpIn('qObs|'+k,d.qObs[k],'Observação (opcional)'))}</div>`;}).join('')}
+  ${c.revisar?'<div class="note o"><b>O padrão precisa ser revisado</b>Registre abaixo, em “Proposta de alteração do padrão”, o item e a mudança proposta.</div>':''}
+  <h3 class="sec">2 · Executantes (${d.execs.length} de 8)</h3>`;
+  d.execs.forEach((x,i)=>{const res=vcpApto(x),open=S.vcpOpen[i]!==false;x.r=x.r||{};
+    h+=`<div class="box ${er('vcp:e'+i)}" style="gap:6px"><div class="row sb"><button type="button" class="lnk" style="text-align:left" data-a="vcpTog" data-i="${i}"><b>Executante (${i+1}) · ${esc(x.nome||'sem nome')}</b></button><span class="apb" style="background:${TONE[res==='APTO'?'ok':res?'high':'none'][0]};border-color:${TONE[res==='APTO'?'ok':res?'high':'none'][1]}">${res||'—'}</span></div>
+    ${open?`<div class="row" style="gap:6px;flex-wrap:wrap">${vcpIn('execs|'+i+'|nome',x.nome,'Nome *','','style="flex:2;min-width:160px"')}${vcpIn('execs|'+i+'|matricula',x.matricula,'Matrícula *','','inputmode="numeric" style="flex:1;min-width:100px"')}${vcpIn('execs|'+i+'|funcao',x.funcao,'Função *','','style="flex:1.4;min-width:130px"')}${vcpIn('execs|'+i+'|turma',x.turma,'Turma','','style="flex:.5;min-width:70px"')}</div>
+    <div class="row sb" style="gap:10px"><span style="flex:1">Treinado na revisão atual do padrão?</span>${vcpSN('execs|'+i+'|treinado',x.treinado)}</div>
+    ${V.q2.map(([k,t])=>`<div class="row sb" style="gap:10px;align-items:flex-start"><span style="flex:1"><b>${k}</b> ${esc(t)}</span>${vcpSN('execs|'+i+'|r|'+k,x.r[k],true)}</div>`).join('')}
+    ${vcpIn('execs|'+i+'|obs',x.obs,V.q2.some(([k])=>x.r[k]==='S')?'Observações (obrigatório: descreva o que foi constatado)':'Observações',true)}
+    <button type="button" class="lnk" data-a="vcpDel" data-l="execs" data-i="${i}">Remover executante</button>`:''}</div>`;});
+  if(d.execs.length<8)h+=`<button type="button" class="btn" data-a="vcpAdd" data-l="execs">Incluir executante</button>`;
+  const lista=(l,tit,k1,k2,p1,p2,add,nota)=>`<h3 class="sec">${tit}</h3>${nota?`<span class="muted sm">${nota}</span>`:''}<div class="col10" style="gap:6px">${(d[l]||[]).map((x,i)=>`<div class="box ${er('vcp:'+l)}" style="gap:6px">${vcpIn(l+'|'+i+'|'+k1,x[k1],p1)}${vcpIn(l+'|'+i+'|'+k2,x[k2],p2,true)}<button type="button" class="lnk" data-a="vcpDel" data-l="${l}" data-i="${i}">Remover</button></div>`).join('')}<button type="button" class="lnk" data-a="vcpAdd" data-l="${l}">${add}</button></div>`;
+  h+=lista('desvios','Observações gerais / desvios encontrados','item','texto','Item do padrão e/ou sugestão','Observação ou desvio encontrado','Incluir observação ou desvio','Passos não seguidos, padrão inadequado às necessidades operacionais ou aos requisitos de segurança, outras constatações e dúvidas.');
+  h+=lista('propostas','Proposta de alteração do padrão'+(c.revisar?' *':''),'item','proposta','Item do padrão','Proposta de alteração','Incluir proposta de alteração');
+  d.req=d.req||[];
+  h+=`<h3 class="sec">Requisitos de segurança específicos (Form. 02)</h3><span class="muted sm">Requisitos listados nos padrões de execução, decorrentes das avaliações de risco. ${d.aprBase?'Importe as salvaguardas (SP/SM) da APR-base '+esc(d.aprBase)+' e marque o atendimento.':'Escolha a APR-base acima para importar as salvaguardas, ou inclua manualmente.'}</span>
+  ${d.aprBase?`<button type="button" class="btn" data-a="vcpReqImp">Importar requisitos da APR-base ${esc(d.aprBase)}</button>`:''}
+  <div class="col10" style="gap:6px">${d.req.map((x,i)=>`<div class="box ${er('vcp:req'+i)}" style="gap:6px"><div class="row sb" style="gap:8px;align-items:flex-start"><span style="flex:1"><b>${i+1}.</b> ${esc(x.t)}</span><div class="seg" role="group">${[['A','Atendido','s'],['NA','Não atendido','n'],['NAP','N/A','na']].map(([k,l,cl])=>`<button type="button" class="${cl} ${x.v===k?'on':''}" data-a="vcpv" data-p="req|${i}|v" data-v="${k}">${l}</button>`).join('')}</div></div>
+    ${x.v==='NA'||x.rec?vcpIn('req|'+i+'|rec',x.rec,x.v==='NA'?'Recomendação (obrigatória)':'Recomendação / sugestão'):''}<button type="button" class="lnk" style="align-self:flex-start;min-height:28px" data-a="vcpDel" data-l="req" data-i="${i}">Remover</button></div>`).join('')}
+  <div class="row" style="gap:6px"><input class="inp" id="vcpReqN" placeholder="Novo requisito de segurança" style="flex:1"><button type="button" class="btn" data-a="vcpReqAdd">Incluir</button></div>
+  ${d.req.length?`<button type="button" class="lnk" data-a="vcpReqTodos">Marcar os sem resposta como Atendido</button>`:''}</div>
+  <h3 class="sec">Contratante</h3>
+  <button type="button" class="tg ${d.contratante?'on':''}" data-a="vcpPick" data-p="contratante" data-v="${d.contratante?'':'1'}"><span>Houve participação da contratante na aplicação</span><span class="sw"></span></button>
+  ${d.contratante?`<div class="fld ${er('vcp:contratante')}"><label class="lbl">Representante da contratante *</label>${vcpIn('contratanteNome',d.contratanteNome,'Nome')}</div>`:''}`;
+  vcpSyncTlt();
+  const t=d.tlt=d.tlt||{ativo:false,responsavel:'',data:'',pontos:[],participantes:[]},obrig=c.naoAptos>0;
+  h+=`<h3 class="sec">TLT · Treinamento no Local de Trabalho (F4)${obrig?' *':''}</h3>
+  ${obrig?'<div class="note o"><b>TLT obrigatório</b>Há executante não apto. Ele só executa a tarefa na rotina após o treinamento no local de trabalho registrado abaixo.</div>':`<button type="button" class="tg ${t.ativo?'on':''}" data-a="vcpPick" data-p="tlt|ativo" data-v="${t.ativo?'':'1'}"><span>Registrar TLT (a critério do verificador)</span><span class="sw"></span></button>`}`;
+  if(obrig||t.ativo){
+    h+=`<div class="row" style="gap:6px;flex-wrap:wrap"><div class="fld ${er('vcp:tlt')}" style="flex:2;min-width:180px"><label class="lbl">Responsável pelo treinamento *</label>${vcpIn('tlt|responsavel',t.responsavel,'Nome')}</div><div class="fld ${er('vcp:tlt')}" style="flex:1;min-width:140px"><label class="lbl">Data *</label><input class="inp" type="date" data-vc="tlt|data" value="${esc(t.data||'')}"></div></div>
+    <span class="muted sm">Reúna-se com o executante, peça que realize ou descreva a atividade conforme o procedimento, leia o padrão enfatizando os pontos críticos e os itens não atendidos, principalmente os de segurança. Risco grave e iminente: interrompa a atividade.</span>
+    <label class="lbl">Pontos de melhoria, itens a retirar ou inserir e dúvidas</label><div class="col10" style="gap:6px">${(t.pontos||[]).map((x,i)=>`<div class="box" style="gap:6px">${vcpIn('tlt|pontos|'+i+'|item',x.item,'Item do padrão')}${vcpIn('tlt|pontos|'+i+'|texto',x.texto,'Descrição',true)}<button type="button" class="lnk" data-a="vcpDel" data-l="tlt|pontos" data-i="${i}">Remover</button></div>`).join('')}<button type="button" class="lnk" data-a="vcpAdd" data-l="tlt|pontos">Incluir ponto</button></div>
+    <label class="lbl">Participantes${obrig?' (os não aptos entram automaticamente)':''}</label><div class="col10 ${er('vcp:tltp')}" style="gap:6px">${(t.participantes||[]).map((x,i)=>`<div class="row" style="gap:6px;flex-wrap:wrap">${vcpIn('tlt|participantes|'+i+'|nome',x.nome,'Nome','','style="flex:2;min-width:150px"')}${vcpIn('tlt|participantes|'+i+'|funcao',x.funcao,'Função','','style="flex:1;min-width:110px"')}${vcpIn('tlt|participantes|'+i+'|turma',x.turma,'Turma','','style="flex:.5;min-width:70px"')}<button type="button" class="lnk" data-a="vcpDel" data-l="tlt|participantes" data-i="${i}">Remover</button></div>`).join('')}<button type="button" class="lnk" data-a="vcpAdd" data-l="tlt|participantes">Incluir participante</button></div>
+    <span class="muted sm">As assinaturas dos executantes e dos participantes do TLT são colhidas no PDF emitido (campo de assinatura em branco).</span>`;
+  }
+  return h;
+}
+/* Garante que os não aptos estão na lista do TLT (com função e turma). */
+function vcpSyncTlt(){
+  const d=S.draft.dados;if(!d.execs)return;const na=d.execs.filter(x=>x.nome&&vcpApto(x)==='NÃO APTO');if(!na.length)return;
+  const t=d.tlt=d.tlt||{ativo:false,responsavel:'',data:'',pontos:[],participantes:[]};t.participantes=t.participantes||[];
+  if(!t.responsavel)t.responsavel=S.draft.app.nome||'';if(!t.data)t.data=S.draft.data||hoje();
+  na.forEach(x=>{if(!t.participantes.some(p=>p.nome.trim().toLowerCase()===x.nome.trim().toLowerCase()))t.participantes.push({nome:x.nome,funcao:x.funcao,turma:x.turma});});
+}
+function validarVcp(dr,msgs,keys){
+  const d=dr.dados,V=VCPC(),c=vcpCalc(d),q=d.q||{},m=(t,k)=>{msgs.push(t);if(k)keys.push(k);};
+  if(!d.proc||!d.proc.codigo||!d.proc.titulo)m('Informe o procedimento crítico verificado (código e título).','vcp:proc');
+  if(!d.funcaoVer)m('Informe a função do verificador.','vcp:funcaoVer');
+  if(!d.modo)m('Informe se a VCP foi feita em campo ou por simulação.','vcp:modo');
+  if(d.modo==='Simulação'&&!d.justSim)m('Justifique a simulação.','vcp:justSim');
+  V.q1.forEach(([k])=>{if(!q[k])m('Responda o item '+k+' da qualidade do padrão.','vcp:q'+k);else if(k!=='1.4'&&q[k]==='N'&&!(d.qObs||{})[k])m('Descreva o motivo do NÃO no item '+k+'.','vcp:q'+k);});
+  if(q['1.4']==='S'&&!d.melhorias)m('Descreva os pontos de melhoria (1.4).','vcp:q1.4');
+  if(c.revisar&&!(d.propostas||[]).some(x=>x.item&&x.proposta))m('O padrão precisa ser revisado: registre ao menos uma proposta de alteração (item e proposta).','vcp:propostas');
+  if(!(d.execs||[]).length)m('Inclua ao menos um executante.');
+  (d.execs||[]).forEach((x,i)=>{const e='Executante '+(i+1)+': ',k='vcp:e'+i;
+    if(!x.nome||!x.funcao)m(e+'informe nome e função.',k);if(!matOk(x.matricula))m(e+'a matrícula deve ter de 4 a 10 dígitos.',k);
+    if(!x.treinado)m(e+'informe se está treinado na revisão atual do padrão.',k);
+    const f=V.q2.filter(([q])=>!(x.r||{})[q]).map(([q])=>q);if(f.length)m(e+'responda '+f.join(', ')+'.',k);
+    if(V.q2.some(([q])=>(x.r||{})[q]==='S')&&!x.obs)m(e+'descreva nas observações o que foi constatado.',k);});
+  (d.req||[]).forEach((x,i)=>{if(!x.v)keys.push('vcp:req'+i);else if(x.v==='NA'&&!x.rec)m('Requisito '+(i+1)+' não atendido: informe a recomendação.','vcp:req'+i);});
+  const sr=(d.req||[]).filter(x=>!x.v).length;if(sr)msgs.push('Marque o atendimento de '+sr+' requisito(s) de segurança.');
+  if(d.contratante&&!d.contratanteNome)m('Informe o representante da contratante.','vcp:contratante');
+  if(c.naoAptos||(d.tlt&&d.tlt.ativo)){const t=d.tlt||{};if(!t.responsavel||!t.data)m('TLT: informe o responsável pelo treinamento e a data.','vcp:tlt');
+    const nm=(t.participantes||[]).map(p=>String(p.nome).trim().toLowerCase()),fora=(d.execs||[]).filter(x=>x.nome&&vcpApto(x)==='NÃO APTO'&&!nm.includes(x.nome.trim().toLowerCase()));
+    if(fora.length)m('TLT: inclua os não aptos como participantes ('+fora.map(x=>x.nome).join(', ')+').','vcp:tltp');}
+}
+function rowsVcp(r,rows){
+  const d=r.dados,c=vcpCalc(d),V=VCPC();
+  rows.push(['Procedimento crítico',(d.proc?d.proc.codigo+' – '+d.proc.titulo:'—')+(d.aprBase?'\nAPR-base '+d.aprBase:'')]);
+  rows.push(['Verificador',(r.dados.app&&r.dados.app.nome||'—')+(d.funcaoVer?' · '+d.funcaoVer:'')+' · '+(d.modo==='Simulação'?'por simulação: '+(d.justSim||''):'em campo')]);
+  rows.push(['Qualidade do padrão',V.q1.map(([k])=>k+' '+({S:'Sim',N:'Não'}[(d.q||{})[k]]||'—')).join(' · ')+'\n'+(c.revisar?'Padrão precisa ser revisado':'Padrão adequado')]);
+  (d.execs||[]).forEach((x,i)=>rows.push(['Executante '+(i+1)+' · '+(vcpApto(x)||'—'),x.nome+' · Mat. '+x.matricula+' · '+x.funcao+(x.obs?'\n'+x.obs:'')]));
+  (d.propostas||[]).forEach(x=>rows.push(['Proposta · '+x.item,x.proposta]));
+  const rq=d.req||[];if(rq.length)rows.push(['Requisitos de segurança',rq.filter(x=>x.v==='A').length+' atendido(s) · '+rq.filter(x=>x.v==='NA').length+' não atendido(s) · '+rq.filter(x=>x.v==='NAP').length+' N/A']);
+  if(c.naoAptos||(d.tlt&&d.tlt.ativo))rows.push(['TLT (F4)',(d.tlt.responsavel||'—')+' · '+(d.tlt.data?fmtD(d.tlt.data):'—')+' · '+(d.tlt.participantes||[]).length+' participante(s)']);
+}
+Object.assign(A,{
+  vcpv:d=>{const p=d.p.split('|'),cur=p.reduce((o,k)=>o&&o[k],S.draft.dados);vcpSet(d.p,cur===d.v?'':d.v);vcpSyncTlt();render(true);},
+  vcpPick:d=>{const v=d.p==='contratante'||d.p==='tlt|ativo'?d.v==='1':(S.draft.dados[d.p]===d.v?'':d.v);vcpSet(d.p,v);render(true);},
+  vcpTog:d=>{const i=Number(d.i);S.vcpOpen[i]=S.vcpOpen[i]===false;render(true);},
+  vcpAdd:d=>{const dd=S.draft.dados,p=d.l.split('|');let o=dd;p.slice(0,-1).forEach(k=>{o=o[k]=o[k]||{};});const k=p[p.length-1];o[k]=o[k]||[];
+    const nv={execs:vcpNovoExec(),desvios:{item:'',texto:''},propostas:{item:'',proposta:''},pontos:{item:'',texto:''},participantes:{nome:'',funcao:'',turma:''}}[k];
+    if(k==='execs'&&o[k].length>=8)return toast('Limite de 8 executantes por relatório (como no F1).');o[k].push(nv);render(true);},
+  vcpDel:d=>{const p=d.l.split('|');let o=S.draft.dados;p.forEach(k=>{o=o&&o[k];});if(!Array.isArray(o))return;if(d.l==='execs'&&!confirm('Remover este executante?'))return;o.splice(Number(d.i),1);if(d.l==='execs')S.vcpOpen={};render(true);},
+  vcpReqImp:async()=>{const d=S.draft.dados;try{const b=await aprCarregar(d.aprBase);const L=vcpReqDaBase(b);d.req=d.req||[];const tem=new Set(d.req.map(x=>x.t.toLowerCase()));let n=0;L.forEach(t=>{if(!tem.has(t.toLowerCase())){d.req.push({t,v:'',rec:''});n++;}});render(true);toast(n+' requisito(s) importado(s) da APR-base '+d.aprBase+'. Remova os que não se aplicam à tarefa.');}catch(e){toast(e.message);}},
+  vcpReqAdd:()=>{const el=$('#vcpReqN');const t=el&&el.value.trim();if(!t)return;(S.draft.dados.req=S.draft.dados.req||[]).push({t,v:'',rec:''});render(true);},
+  vcpReqTodos:()=>{(S.draft.dados.req||[]).forEach(x=>{if(!x.v)x.v='A';});render(true);}
+});
+document.addEventListener('input',e=>{const t=e.target;if(!S.draft||S.draft.modulo!=='vcp'||!t.dataset||t.dataset.vc==null)return;vcpSet(t.dataset.vc,t.value);if(/^proc\|/.test(t.dataset.vc)){const p=S.draft.dados.proc;S.draft.titulo=('VCP · '+(p.codigo||'')+' · '+(p.titulo||'')).slice(0,160);}const w=t.closest('.err');if(w)w.classList.remove('err');});
+document.addEventListener('change',e=>{const t=e.target;if(!S.draft||S.draft.modulo!=='vcp'||!t.dataset)return;const d=S.draft.dados;
+  if(t.dataset.a2==='vcpCat'){if(t.value==='o'){S.vcpOutro=true;if(VCPC().cat.some(x=>x[0]===d.proc.codigo))d.proc={codigo:'',titulo:''};}else if(t.value===''){S.vcpOutro=false;d.proc={codigo:'',titulo:''};}else{const x=VCPC().cat[Number(t.value)];S.vcpOutro=false;d.proc={codigo:x[0],titulo:x[1]};if(x[2]&&!d.aprBase)d.aprBase=x[2];}
+    S.draft.titulo=('VCP · '+(d.proc.codigo||'')+' · '+(d.proc.titulo||'')).slice(0,160);render(true);}
+  else if(t.dataset.a2==='vcpApr'){d.aprBase=t.value;render(true);}
 });
 /* ---------- Inspeções de emergência: PRO_SMS_008 F1 (extintores/UCI) e PRO_SMS_023 F1 (conjuntos autônomos) ---------- */
 const ISP=m=>(S.cfg&&S.cfg.insp||{})[m];

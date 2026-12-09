@@ -1398,8 +1398,8 @@ function aprUsar(b){
   d.base=b.c;d.modelo=b.f==='F2'?'F2 — Instalação/Sistema':'F1 — Atividade';d.intervencao=b.int||'Não';
   d.referencia='PRO_SMS_009 '+(b.f||'F1')+' · APR-base '+b.c+' (revisada em '+(b.rev||'—')+')';
   d.cab={atividade:b.t,tarefa:b.tarefa||'',poco:'',csb:mt.csb||'N/A',fh:mt.fh||'N/A',geo:mt.geo||'N/A',incertezas:mt.incertezas||'N/A',kick:mt.kick||'N/A',blowout:mt.blowout||'N/A',
-    statusNormas:mt.statusNormas||'N/A',nivelGerencial:mt.nivelGerencial||'N/A',participantes:mt.participantes||'',aprovador:b.ap||'',gerencia:b.ger||'',validade:brISO(b.val)};
-  d.equipe=(b.eq||[]).map(e=>({nome:e[0],empresa:e[1],formacao:e[2]}));
+    statusNormas:mt.statusNormas||'N/A',nivelGerencial:mt.nivelGerencial||'N/A',participantes:mt.participantes||'',aprovador:'',gerencia:'',validade:brISO(b.val)};
+  d.equipe=[]; /* aprovador, gerência e equipe da APR-base não são copiados: cada APR registra quem aprova e quem participou */
   d.cenarios=b.it.map((it,i)=>({b:i,ap:true,f:it[6],s:[it[7],it[8],it[9],it[10]],rec:'',obs:''}));
   AVSMS_LEG.forEach(k=>{if(k in d)d[k]='';});
   S.draft.titulo=('APR · '+b.c+' · '+b.t).slice(0,160);S.aprOpen={};S.aprF='Todos';
@@ -1453,10 +1453,10 @@ function vApr(ek){
   <span class="muted sm">${esc(r.line)} · Toque no cenário para avaliar. Siglas: P pessoas · I instalações · MA meio ambiente · Im imagem.</span>
   <div class="col10" style="gap:6px">${cards||'<span class="muted sm">Nenhum cenário neste filtro.</span>'}</div>
   <button type="button" class="btn" data-a="aprNovo">Incluir cenário novo</button>
-  <h3 class="sec">Aprovação e equipe técnica</h3><span class="muted sm">A equipe vem da APR-base; ajuste para quem participou desta avaliação.</span>
+  <h3 class="sec">Aprovação e equipe técnica</h3><span class="muted sm">Os aprovadores e a equipe da APR-base não são copiados. Informe quem aprova esta APR e quem participou desta avaliação.</span>
   ${ac('aprovador','Aprovador')}${ac('gerencia','Gerência')}${fWrap('cab:validade','Validade',false,`<input class="inp" type="date" data-ac="validade" value="${esc(c.validade||'')}">`,ek)}
   <div class="col10" style="gap:6px">${(d.equipe||[]).map((e,i)=>`<div class="row" style="gap:6px;flex-wrap:wrap"><input class="inp" style="flex:2;min-width:150px" placeholder="Nome / matrícula" data-eq="${i}" data-ek="nome" value="${esc(e.nome)}"><input class="inp" style="flex:1;min-width:110px" placeholder="Empresa" data-eq="${i}" data-ek="empresa" value="${esc(e.empresa)}"><input class="inp" style="flex:1.4;min-width:120px" placeholder="Formação" data-eq="${i}" data-ek="formacao" value="${esc(e.formacao)}"><button type="button" class="lnk" data-a="eqDel" data-i="${i}">Remover</button></div>`).join('')}
-  <button type="button" class="lnk" data-a="eqAdd">Incluir pessoa na equipe técnica</button></div>`;
+  <button type="button" class="lnk" data-a="eqAdd">Incluir pessoa na equipe técnica</button>${d.base?'<button type="button" class="lnk" data-a="eqBase">Trazer a equipe técnica da APR-base (sem aprovadores) para ajustar</button>':''}</div>`;
 }
 function validarApr(dr,msgs,keys){
   const d=dr.dados,c=d.cab||{};if(!d.base)return false;
@@ -1489,6 +1489,7 @@ Object.assign(A,{
   aprNovo:()=>{const C=S.draft.dados.cenarios;C.push({b:-1,ap:true,f:'',s:['','','',''],perigo:'',risco:'',causas:'',cons:'',salv:'',etapa:'',rec:'',obs:''});S.aprF='Todos';S.aprQ2='';S.aprOpen={[C.length-1]:true};render(true);const el=document.getElementById('apc'+(C.length-1));if(el)el.scrollIntoView({block:'center'});},
   aprFlt:d=>{S.aprF=d.v;render(true);},
   aprTodosAp:()=>{(S.draft.dados.cenarios||[]).forEach(x=>x.ap=true);render(true);},
+  eqBase:async()=>{const d=S.draft.dados;try{const b=await aprCarregar(d.base);const tem=new Set((d.equipe||[]).map(e=>String(e.nome).toLowerCase()));(b.eq||[]).forEach(e=>{if(!tem.has(String(e[0]).toLowerCase()))(d.equipe=d.equipe||[]).push({nome:e[0],empresa:e[1],formacao:e[2]});});render(true);toast('Equipe da APR-base incluída. Remova quem não participou desta avaliação.');}catch(e){toast(e.message);}},
   eqAdd:()=>{(S.draft.dados.equipe=S.draft.dados.equipe||[]).push({nome:'',empresa:'BRASERV PETROLEO',formacao:''});render(true);},
   eqDel:d=>{S.draft.dados.equipe.splice(Number(d.i),1);render(true);}
 });

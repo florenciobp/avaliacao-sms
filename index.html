@@ -627,12 +627,15 @@ const OFF = (function () {
 
 </script>
 <script>
+/* Operação Integra BP (?app=integra): visão só de Sondas sobre os mesmos formulários, fluxo, PDF e e-mails. */
+const INTEGRA=/(?:^|[?&])app=integra(?:&|$)/.test(location.search),INT_MOD=['sonda','apr'];
+function integraVisao(){if(!INTEGRA)return;if(S.cfg&&S.cfg.modulos)for(const k in S.cfg.modulos)if(!INT_MOD.includes(k))S.cfg.modulos[k].oculto=true;S.lista=(S.lista||[]).filter(r=>INT_MOD.includes(r.modulo));}
 const TK_URL=(function(){var m=(location.hash+'&'+location.search).match(/[#?&]u=([\w-]{4,64})/);if(m){try{history.replaceState(null,'',location.pathname);}catch(_){}}return m?m[1]:'';})();
 const TK=(function(t){try{if(t){localStorage.setItem('avsms_tk',t);return t;}return localStorage.getItem('avsms_tk')||'';}catch(_){return t||'';}})(TK_URL);
 const LOGO_W='hub/braserv.png';
 const ST={RASCUNHO:{l:'Rascunho',bg:'#D4D7E6',dot:'#5F68A3'},EM_REVISAO:{l:'Em revisão',bg:'#D8E4F3',dot:'#3E7AC2'},PENDENTE:{l:'Devolvido',bg:'#FDE7D8',dot:'#F7873B'},VALIDADO:{l:'Validado',bg:'#EEF1D7',dot:'#A8B937'}};
 const ACAO={RASCUNHO:'Rascunho salvo',EM_REVISAO:'Enviado à revisão · assinado pelo autor',PENDENTE:'Devolvido com parecer',VALIDADO:'Validado · assinado pelo aprovador'};
-const SIG={fotografico:'RF',auditoria:'AC',apr:'APR',ambiente:'AI',perigos:'PR',eventos:'INV',criticos:'EC',preop:'IP',seguranca:'IS',extintores:'EX',autonomos:'CA',vcp:'VCP',kitamb:'KA'};
+const SIG={sonda:'LV',fotografico:'RF',auditoria:'AC',apr:'APR',ambiente:'AI',perigos:'PR',eventos:'INV',criticos:'EC',preop:'IP',seguranca:'IS',extintores:'EX',autonomos:'CA',vcp:'VCP',kitamb:'KA'};
 const PAPEL={AUTOR:'Autor',REVISOR:'Revisor',AUTOR_REVISOR:'Autor e Revisor',ADMIN:'Admin'};
 const SEV=['I','II','III','IV','V'];
 const TONE={ok:['#EEF1D7','#A8B937'],mid:['#FAEED3','#E8AA21'],high:['#FDE7D8','#F7873B'],crit:['#F7873B','#F7873B'],none:['#fff','#D4D7E6']};
@@ -677,6 +680,7 @@ function calc(mod,d){
   if(mod==='seguranca')return calcSeg(d);
   if(mod==='kitamb')return calcKit(d);
   if(mod==='vcp')return vcpCalc(d);
+  if(mod==='sonda')return calcSonda(d);
   if(mod==='preop'){const it=d.itens||{},v=Object.values(it),tot=ck209().length,si=v.filter(x=>x==='S').length,n=v.filter(x=>x==='N').length,na=v.filter(x=>x==='NA').length;
     return{classe:n?'Significativo':v.length===tot?'Aceitável':'',big:v.length+'/'+tot,label:n?n+' item(ns) não conforme(s)':v.length===tot?'Sem não conformidades':'Itens respondidos',line:si+' Sim · '+n+' Não · '+na+' N/A · ID-209 Rev. 00'};}
   if(mod==='auditoria'){const ds=d.desvios||[];const n=ds.reduce((t,r)=>t+Number(r.pessoas||0),0);return{classe:'',big:String(n),label:n===1?'desvio comportamental':'desvios comportamentais',line:ds.length+' desvio(s) registrado(s)'+(ds.some(r=>r.critico)?' · inclui desvio crítico (RNC)':'')};}
@@ -707,6 +711,7 @@ function validar(dr){
   if(dr.modulo==='seguranca')validarSeg(dr,msgs,keys);
   if(dr.modulo==='kitamb')validarKit(dr,msgs,keys);
   if(dr.modulo==='vcp')validarVcp(dr,msgs,keys);
+  if(dr.modulo==='sonda')validarSonda(dr,msgs,keys);
   if(dr.modulo==='fotografico'){const fs=dr.app.fotos||[];if(!fs.length){msgs.push('ID-100: inclua ao menos uma foto.');keys.push('fotos');}const sem=fs.map((f,i)=>f.item?0:i+1).filter(Boolean);if(sem.length)msgs.push('ID-100: descreva o que mostra cada foto (item '+sem.map(n=>String(n).padStart(2,'0')).join(', ')+').');}
   if(dr.modulo==='auditoria'){
     if(d.equipe&&!d.equipe.toLowerCase().includes(S.cfg.email)){msgs.push('Inclua o seu e-mail na equipe de auditores.');keys.push('equipe');}
@@ -741,20 +746,20 @@ function vHome(){
   const cnt=k=>S.lista.filter(r=>k==='Todos'||r.status===k).length;
   return `<header class="hdr"><div class="b1"></div><div class="b2"></div>
     <div class="rel row sb"><img class="logo" src="${LOGO_W}" alt="Braserv"><div class="row">${c.papel==='ADMIN'?'<button class="pill" data-a="admin">Usuários</button>':''}<button class="pill" data-a="reload" aria-label="Atualizar lista" style="width:44px;padding:0;font-size:20px">↻</button></div></div>
-    <div class="rel" style="margin-top:22px"><div class="eyebrow">Avaliação SMS BP</div><h1 class="hello">Olá, ${esc(first.charAt(0).toUpperCase()+first.slice(1))}</h1>
+    <div class="rel" style="margin-top:22px"><div class="eyebrow">${INTEGRA?'Operação Integra BP':'Avaliação SMS BP'}</div><h1 class="hello">Olá, ${esc(first.charAt(0).toUpperCase()+first.slice(1))}</h1>
     <div class="hsub">${PAPEL[c.papel]} · Regional ${esc(c.regionais.includes('*')?'todas':c.regionais.join(', '))}</div></div></header>
   <main>${OFF.controlesHtml()}${OFF.homeHtml()}
     <div id="avManualSlot"></div>
     ${vPinHome()}
     <button class="queue" data-a="filaFotos"><div><b>Validação de fotos</b><span>Solicitações atribuídas a você</span></div></button>
     ${rev?`<button class="queue" data-a="queue"><div><b>Aguardando sua revisão</b><span>Sem autoaprovação</span></div><strong>${queue}</strong></button>`:''}
-    ${c.papel!=='REVISOR'?`<section class="col"><h2 class="h2">Nova avaliação</h2><div class="tiles">${Object.keys(SIG).filter(k=>c.modulos[k]&&!c.modulos[k].oculto).map(k=>`<button class="tile" data-a="novo" data-m="${k}"><span class="badge">${SIG[k]}</span><b>${esc(c.modulos[k].nome)}</b><small>${esc(c.modulos[k].fonte)}</small></button>`).join('')}${c.modulos.seguranca&&(S.cfg.seg||{}).MA?`<button class="tile" data-a="novo" data-m="seguranca" data-f="${esc(Object.keys(SEGOPC).find(k=>SEGOPC[k]==='MA'))}"><span class="badge">MA</span><b>Inspeção de meio ambiente</b><small>IT_SMS_007 F3 Rev. 02 · 25 itens · relatório somente ambiental</small></button>`:''}</div></section>`:''}
+    ${c.papel!=='REVISOR'?`<section class="col"><h2 class="h2">Nova avaliação</h2><div class="tiles">${Object.keys(SIG).filter(k=>c.modulos[k]&&!c.modulos[k].oculto).map(k=>`<button class="tile" data-a="novo" data-m="${k}"><span class="badge">${SIG[k]}</span><b>${esc(c.modulos[k].nome)}</b><small>${esc(c.modulos[k].fonte)}</small></button>`).join('')}${!INTEGRA&&c.modulos.seguranca&&(S.cfg.seg||{}).MA?`<button class="tile" data-a="novo" data-m="seguranca" data-f="${esc(Object.keys(SEGOPC).find(k=>SEGOPC[k]==='MA'))}"><span class="badge">MA</span><b>Inspeção de meio ambiente</b><small>IT_SMS_007 F3 Rev. 02 · 25 itens · relatório somente ambiental</small></button>`:''}</div></section>`:''}
     <section class="col">
       <div class="row sb"><h2 class="h2">${c.papel==='AUTOR'?'Meus registros':'Registros da regional'}</h2><span class="muted sm" id="cnt"></span></div>
       ${c.lixeira?'<button class="btn" data-a="abrirLixeira">Lixeira de registros</button>':''}
       <input class="inp" id="q" placeholder="Buscar por título, unidade ou responsável" value="${esc(S.q)}">
       <div class="scroller">${['Todos','RASCUNHO','EM_REVISAO','PENDENTE','VALIDADO'].map(k=>`<button class="fchip ${S.fSt===k?'on':''}" data-a="fst" data-v="${k}">${k==='Todos'?'Todos':ST[k].l} ${cnt(k)}</button>`).join('')}</div>
-      <div class="scroller">${['Todos',...Object.keys(SIG)].map(k=>`<button class="fchip sq ${S.fMod===k?'on':''}" data-a="fmod" data-v="${k}">${k==='Todos'?'Todos':SIG[k]}</button>`).join('')}</div>
+      <div class="scroller">${['Todos',...(INTEGRA?INT_MOD:Object.keys(SIG))].map(k=>`<button class="fchip sq ${S.fMod===k?'on':''}" data-a="fmod" data-v="${k}">${k==='Todos'?'Todos':SIG[k]}</button>`).join('')}</div>
       <div class="col10" id="lst"></div>
     </section>
   </main>`;
@@ -839,7 +844,7 @@ function vChecklist(ek){
   </div>`;}).join('')}`).join('')}`;
 }
 function vCalc(mod,d){
-  if(!['apr','perigos','ambiente','auditoria','preop'].includes(mod)&&!ISP(mod)&&mod!=='seguranca'&&mod!=='kitamb'&&mod!=='vcp')return '';
+  if(!['apr','perigos','ambiente','auditoria','preop'].includes(mod)&&!ISP(mod)&&mod!=='seguranca'&&mod!=='kitamb'&&mod!=='vcp'&&mod!=='sonda')return '';
   const r=calc(mod,d),t=TONE[r?toneOf(r.classe):'none'];
   let mx='';
   if(mod==='apr'){const A=S.cfg.apr;mx=`<div class="mx"><span class="hd"></span>${SEV.map(s=>`<span class="hd">${s}</span>`).join('')}${['A','B','C','D','E'].map(f=>`<span class="hd">${f}</span>${A[f].map((c,j)=>{const sel=d.frequencia===f&&d.severidade===SEV[j];return `<span style="background:${TONE[toneOf(c)][0]};box-shadow:inset 0 0 0 2px ${sel?'#293684':'transparent'};font-weight:${sel?800:500}">${c}</span>`;}).join('')}`).join('')}</div><span class="muted sm">Linhas: frequência · Colunas: severidade</span>`;}
@@ -873,7 +878,7 @@ function vForm(){
     ${fInput('app','matricula','Matrícula',dr.app.matricula,true,ek,'text','numeric')}
     ${dr.modulo==='auditoria'?vDesvios():''}
     <h3 class="sec">${dr.modulo==='preop'?'Identificação do equipamento':dr.modulo==='seguranca'?'Dados gerais · IT_SMS_007':dr.modulo==='kitamb'?'Lacre e responsável · IT_SMS_007 F3':dr.modulo==='vcp'?'Relatório de aplicação de VCP · PRO_SMS_003 F1 Rev. 08':ISP(dr.modulo)?'Dados gerais · '+esc(ISP(dr.modulo).processo):dr.modulo==='fotografico'?'Identificação do serviço · ID-100 Rev. 03':'Formulário oficial'}</h3>
-    ${dr.modulo==='vcp'?vVcp(ek):dr.modulo==='kitamb'?vKit(ek):dr.modulo==='seguranca'?vSeg(ek):ISP(dr.modulo)?vInsp(ek):dr.modulo==='preop'?(()=>{const fs=visFields(dr.modulo,dr.dados),i=fs.findIndex(f=>f[0]==='anotacoes');return fs.slice(0,i).map(f=>fField(f,dr.dados[f[0]],ek)).join('')+vChecklist(ek)+'<h3 class="sec">Status do equipamento e assinaturas</h3>'+fs.slice(i).map(f=>fField(f,dr.dados[f[0]],ek)).join('');})():dr.modulo==='apr'?vApr(ek):visFields(dr.modulo,dr.dados).map(f=>fField(f,dr.dados[f[0]],ek)).join('')}
+    ${dr.modulo==='sonda'?vSonda():dr.modulo==='vcp'?vVcp(ek):dr.modulo==='kitamb'?vKit(ek):dr.modulo==='seguranca'?vSeg(ek):ISP(dr.modulo)?vInsp(ek):dr.modulo==='preop'?(()=>{const fs=visFields(dr.modulo,dr.dados),i=fs.findIndex(f=>f[0]==='anotacoes');return fs.slice(0,i).map(f=>fField(f,dr.dados[f[0]],ek)).join('')+vChecklist(ek)+'<h3 class="sec">Status do equipamento e assinaturas</h3>'+fs.slice(i).map(f=>fField(f,dr.dados[f[0]],ek)).join('');})():dr.modulo==='apr'?vApr(ek):visFields(dr.modulo,dr.dados).map(f=>fField(f,dr.dados[f[0]],ek)).join('')}
     ${foto15(dr)?'':vEvid()}
     <div id="calc">${vCalc(dr.modulo,dr.dados)}</div>
   </main>
@@ -896,6 +901,7 @@ function dataRows(r){
   if(r.modulo==='seguranca')rowsSeg(r,rows);
   if(r.modulo==='kitamb')rowsKit(r,rows);
   if(r.modulo==='vcp')rowsVcp(r,rows);
+  if(r.modulo==='sonda')rowsSonda(r,rows);
   (d.desvios||[]).forEach((x,i)=>rows.push(['Desvio '+(i+1)+' · '+catNome(x.codigo),x.pessoas+' pessoa(s) · '+(x.descricao||'—')+'\nAção: '+(x.acao||'—')+(x.critico?'\nCrítico · RNC '+(x.rnc||'—'):'')]));
   return rows;
 }
@@ -1139,7 +1145,7 @@ $('#fileIn').addEventListener('change',fotosEscolhidas);$('#camIn').addEventList
 
 /* ---------- ações ---------- */
 function novoRascunho(m){const c=S.cfg;return{id:'',versao:0,modulo:m,regional:c.regionais.includes('*')?'':c.regionais[0],unidade:'',data:hoje(),titulo:'',
-  dados:m==='vcp'?{proc:{codigo:'',titulo:''},aprBase:'',funcaoVer:'',modo:'Campo',q:{},qObs:{},melhorias:'',execs:[vcpNovoExec()],desvios:[],propostas:[],req:[],contratante:false,tlt:{ativo:false,responsavel:'',data:'',pontos:[],participantes:[]}}:m==='auditoria'?{equipe:c.email,desvios:[],diaSeguinte:false,condicaoCritica:false}:m==='kitamb'?{inspetor:c.nome,lacre:'',kit:{},kitOutros:[]}:m==='seguranca'?{formulario:'',itens:{},obsSec:{},inspetor:c.nome}:ISP(m)?{itens:{},linhas:[],inspetor:c.nome}:m==='preop'?{equipamento:'Equipamento sobre rodas',tag:'UC-01',itens:{},obsItens:{},nivelAnterior:false,operador:c.nome,dataOperador:hoje()}:{},app:{nome:c.nome,matricula:c.matricula,fotos:[]}};}
+  dados:m==='sonda'?{form:'',resp:{},equipe:[],apt:{regras:[],ops:[],registros:[],verif:[]}}:m==='vcp'?{proc:{codigo:'',titulo:''},aprBase:'',funcaoVer:'',modo:'Campo',q:{},qObs:{},melhorias:'',execs:[vcpNovoExec()],desvios:[],propostas:[],req:[],contratante:false,tlt:{ativo:false,responsavel:'',data:'',pontos:[],participantes:[]}}:m==='auditoria'?{equipe:c.email,desvios:[],diaSeguinte:false,condicaoCritica:false}:m==='kitamb'?{inspetor:c.nome,lacre:'',kit:{},kitOutros:[]}:m==='seguranca'?{formulario:'',itens:{},obsSec:{},inspetor:c.nome}:ISP(m)?{itens:{},linhas:[],inspetor:c.nome}:m==='preop'?{equipamento:'Equipamento sobre rodas',tag:'UC-01',itens:{},obsItens:{},nivelAnterior:false,operador:c.nome,dataOperador:hoje()}:{},app:{nome:c.nome,matricula:c.matricula,fotos:[]}};}
 function payload(enviar){const d=S.draft;return{id:d.id,versao:d.versao,modulo:d.modulo,regional:d.regional,unidade:d.unidade,data:d.data,titulo:d.titulo,dados:d.dados,
   app:{nome:d.app.nome,matricula:d.app.matricula,fotos:d.app.fotos.map(f=>({id:f.id,mini:f.mini,item:f.item||''}))},enviar};}
 async function abrir(id,keepPdf){if(OFF.local(id))return OFF.aposGuardar(id);
@@ -1147,7 +1153,7 @@ async function abrir(id,keepPdf){if(OFF.local(id))return OFF.aposGuardar(id);
   if(!keepPdf)S.pdf=null;S.midia=null;S.screen='detail';render();
   run('appMidia',id).then(m=>{if(S.rec&&S.rec.id===id&&S.screen==='detail'){S.midia=m;render(true);}}).catch(()=>{});
 }
-async function recarregar(){try{S.lista=await call('Atualizando…','appListar');}catch(e){toast(e.message);}}
+async function recarregar(){try{S.lista=await call('Atualizando…','appListar');integraVisao();}catch(e){toast(e.message);}}
 function dvSet(i,p){Object.assign(S.draft.dados.desvios[i],p);render(true);}
 function usrRegionais(){
   if (($('#uRegTodas') || {}).checked) return '*';
@@ -1765,7 +1771,7 @@ function validarSeg(dr,msgs,keys){const d=dr.dados,sp=segSp(d);if(!sp){if(d.form
     for(let i=m0;i<msgs.length;i++)msgs[i]='Controle do kit ambiental: '+msgs[i];if(msgs.length>m0)keys.push('aba:kit');}
 }
 function vSeg(ek){
-  const dr=S.draft,d=dr.dados,sp=segSp(d),fs=visFields('seguranca',d),opc=Object.keys(SEGOPC);
+  const dr=S.draft,d=dr.dados,sp=segSp(d),fs=visFields('seguranca',d),opc=Object.keys(SEGOPC).filter(k=>!INTEGRA||INT_FORM.includes(SEGOPC[k]));
   const fld=k=>fs.find(f=>f[0]===k);
   const chips=fWrap('formulario','Tipo de unidade (formulário IT_SMS_007)',true,`<div class="chips">${opc.map(o=>`<button class="chip ${d.formulario===o?'on':''}" data-a="segform" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`,ek);
   let h=chips+(segF(d)==='F4'?['inspetor','funcao','encarregado']:['poco','inspetor','funcao','encarregado']).map(k=>fField(fld(k),d[k],ek)).join('');
@@ -2057,7 +2063,7 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
 </script>
 <script>
 const mostrarHub = !TK_URL && location.hash !== '#entrar'
-  && !/(?:^|[?&])app=avaliacao(?:&|$)/.test(location.search);
+  && !/(?:^|[?&])app=(?:avaliacao|integra)(?:&|$)/.test(location.search);
 const cabecalhoEntrada = `<header class="hdr"><div class="b1"></div><div class="b2"></div><img class="logo rel" src="${LOGO_W}" alt="Braserv"></header>`;
 function mostrarEntrada(erro) {
   const abrirAvaliacao = erro || !mostrarHub;
@@ -2068,6 +2074,7 @@ function mostrarEntrada(erro) {
       <p style="margin:0">Selecione o sistema que deseja acessar.</p>
       <nav class="col10" aria-label="Sistemas BRASERV">
         <a class="btn p" href="?app=avaliacao">Avaliação SMS BP</a>
+        <a class="btn p" href="?app=integra">Operação Integra BP · Sondas</a>
         <a class="btn" href="https://script.google.com/macros/s/AKfycbxbtNSiOquxJpSuxupt5fuJwNfw-Y20ox3lTSeQZTFmUBOomX6ey5yLIfaXb59X-omJ/exec?app=sms" rel="noreferrer">SMS Integra</a>
         <a class="btn" href="https://script.google.com/macros/s/AKfycbxbtNSiOquxJpSuxupt5fuJwNfw-Y20ox3lTSeQZTFmUBOomX6ey5yLIfaXb59X-omJ/exec?destino=id185" rel="noreferrer" aria-describedby="id185Acesso">Gestão Ambiental ID-185</a>
         <span class="muted sm" id="id185Acesso">Acesso online com o e-mail e PIN da Plataforma SMS.</span>
@@ -2092,7 +2099,7 @@ function mostrarEntrada(erro) {
     if (window.AVSMS_BOOT) window.AVSMS_BOOT.ready();
     return;
   }
-  try{S.cfg=await run('appIniciar');S.lista=await run('appListar');await OFF.iniciar();render();}
+  try{S.cfg=await run('appIniciar');S.lista=await run('appListar');await OFF.iniciar();integraVisao();render();}
   catch(e){if(!TK_URL&&navigator.onLine&&!/Sem internet/.test(e.message)){try{localStorage.removeItem('avsms_tk');}catch(_){}}mostrarEntrada(e);}
   finally{if(document.getElementById('app').hasChildNodes())if (window.AVSMS_BOOT) window.AVSMS_BOOT.ready();}
 })();
@@ -2245,6 +2252,71 @@ function mostrarEntrada(erro) {
 
   root.AVSMS_REPORTS = { open };
 })(window);
+
+/* ---------- Formulários de sonda (APT, RS e LV) ---------- */
+function sondaF(id){return (S.cfg.sonda||[]).find(f=>f.id===id)||null;}
+function sondaEsqueleto(d){d.resp=d.resp||{};d.equipe=d.equipe||[];const a=d.apt=d.apt||{};a.regras=a.regras||[];a.ops=a.ops||[];a.registros=a.registros||[];a.verif=a.verif||[];return d;}
+function calcSonda(d){const f=sondaF(d.form);if(!f)return null;const v=Object.values(d.resp||{}),s=v.filter(x=>x==='S').length,n=v.filter(x=>x==='N').length,na=v.filter(x=>x==='NA').length;
+  if(f.tipo==='APT'){const p=(d.equipe||[]).filter(x=>x.nome).length,q=(d.apt||{}).q;return{classe:q==='N'?'Significativo':'',big:String(p),label:p===1?'participante':'participantes',line:'APT · '+f.codigo+' Rev. '+f.rev};}
+  if(!f.marca)return{classe:'',big:f.tipo,label:'Recomendações de segurança',line:f.codigo+' Rev. '+f.rev};
+  const tot=f.secoes.reduce((t,x)=>t+x[1].length,0);return{classe:n?'Significativo':v.length===tot?'Aceitável':'',big:v.length+'/'+tot,label:n?n+' resposta(s) NÃO':'Itens respondidos',line:s+' SIM · '+n+' NÃO · '+na+' NA · '+f.codigo+' Rev. '+f.rev};}
+function sondaIn(k,val,ph,long,type){return long?`<textarea class="inp" rows="3" data-sd="${k}" placeholder="${esc(ph||'')}">${esc(val||'')}</textarea>`:`<input class="inp" type="${type||'text'}" data-sd="${k}" placeholder="${esc(ph||'')}" value="${esc(val||'')}">`;}
+function sondaCampo(label,k,val,long,type){return `<div class="fld"><label class="lbl">${esc(label)}</label>${sondaIn(k,val,'',long,type)}</div>`;}
+function sondaMarcas(nome,lista,sel){return `<div class="chips">${lista.map(x=>`<button type="button" class="chip ${sel.includes(x)?'on':''}" data-sm="${nome}" data-v="${esc(x)}" aria-pressed="${sel.includes(x)}">${esc(x)}</button>`).join('')}</div>`;}
+function sondaPessoas(d,titulo){if(!d.equipe.length)d.equipe.push({nome:'',funcao:'',matricula:''});
+  return `<h3 class="sec">${esc(titulo)}</h3>${d.equipe.map((x,i)=>`<div class="box" style="gap:8px">${sondaIn('equipe.'+i+'.nome',x.nome,'Nome')}${sondaIn('equipe.'+i+'.funcao',x.funcao,'Função')}${sondaIn('equipe.'+i+'.matricula',x.matricula,'Matrícula')}</div>`).join('')}<button type="button" class="btn" data-sx="pessoa">+ Pessoa</button>`;}
+function vSonda(){
+  const d=sondaEsqueleto(S.draft.dados),f=sondaF(d.form),L=S.cfg.sonda||[];
+  const sel=`<div class="fld"><label class="lbl">Formulário *</label><select class="inp" data-sf="1"><option value="">Escolha o formulário</option>${['SPT','SPH','Wireline'].map(g=>`<optgroup label="${g}">${L.filter(x=>x.grupo===g).map(x=>`<option value="${x.id}" ${d.form===x.id?'selected':''}>${esc((x.tipo==='APT'?'':x.tipo+' · ')+x.proc)}</option>`).join('')}</optgroup>`).join('')}</select></div>`;
+  if(!f)return sel;
+  const cab=`<div class="note b"><b>${esc(f.codigo)} · Rev. ${esc(f.rev)} · ${esc(f.data)}</b><span style="white-space:pre-line">${esc(f.processo)}</span></div>`;
+  if(f.tipo==='APT'){const a=d.apt;
+    return sel+cab+sondaCampo('EMPRESA:','apt.empresa',a.empresa)+sondaCampo('Nº DO DOCUMENTO:','apt.numero',a.numero)+sondaCampo('POÇO:','poco',d.poco)+sondaCampo('UNIDADE:','apt.unidade',a.unidade)+sondaCampo('HORA:','apt.hora',a.hora,false,'time')+sondaCampo('DOCUMENTO:','apt.documento',a.documento)
+    +`<h3 class="sec">${esc(f.s1)}</h3>${sondaIn('apt.tarefa',a.tarefa,'',true)}<h3 class="sec">${esc(f.s2)}</h3>${sondaMarcas('regras',f.regras,a.regras)}
+    <div class="fld"><label class="lbl">${esc(f.q)}</label><div class="chips">${[['S','SIM'],['N','NÃO']].map(([k,l])=>`<button type="button" class="chip ${a.q===k?'on':''}" data-sq="${k}">${l}</button>`).join('')}</div></div>
+    ${a.q==='N'?`<div class="note o"><b>${esc(f.qneg)}</b><button type="button" class="chip ${a.corrigido?'on':''}" data-sx="corrigido">CORRIGIDO</button></div>`:''}
+    <h3 class="sec">${esc(f.s3)}</h3>${sondaMarcas('ops',f.ops,a.ops)}${sondaCampo('OUTROS:','apt.outros',a.outros)}${sondaCampo('Código e título dos padrões','apt.padroes',a.padroes,true)}${f.obsEl?`<div class="note o">${esc(f.obsEl)}</div>`:''}
+    <h3 class="sec">${esc(f.s4)}</h3>${Array.from({length:Math.min(10,Math.max(1,a.registros.length+1))},(_,i)=>{const x=a.registros[i]||{};return `<div class="box" style="gap:8px">${sondaIn('apt.registros.'+i+'.op',x.op,f.linhaOp+' '+(i+1))}<div class="row">${sondaIn('apt.registros.'+i+'.ini',x.ini,'',false,'time')}${sondaIn('apt.registros.'+i+'.fim',x.fim,'',false,'time')}</div></div>`;}).join('')}<button type="button" class="btn" data-sx="registro">+ ${esc(f.linhaOp)}</button>
+    ${f.nr10?`<h3 class="sec">${esc(f.s5)}</h3><img src="${S.cfg.sondaNr10}" alt="Tabela NR 10" style="width:100%">`:''}
+    <h3 class="sec">${esc(f.sRec)}</h3>${sondaIn('apt.rec',a.rec,'',true)}<h3 class="sec">${esc(f.sAprov)}</h3>${sondaCampo('Nome','apt.aprovNome',a.aprovNome)}${sondaCampo('FUNÇÃO:','apt.aprovFuncao',a.aprovFuncao)}<div class="note o">${esc(f.turno)}</div>
+    ${sondaPessoas(d,f.sTurma)}<div class="note b">${esc(f.declaro)}</div>
+    <h3 class="sec">${esc(f.sVerif)}</h3>${Array.from({length:Math.min(10,Math.max(1,a.verif.length+1))},(_,i)=>{const x=a.verif[i]||{};return `<div class="row">${sondaIn('apt.verif.'+i+'.enc',x.enc,'Encarregado '+(i+1))}${sondaIn('apt.verif.'+i+'.hora',x.hora,'',false,'time')}</div>`;}).join('')}<button type="button" class="btn" data-sx="verif">+ Verificação</button>
+    <h3 class="sec">${esc(f.sObs)}</h3>${sondaIn('apt.obs',a.obs,'',true)}`;
+  }
+  return sel+cab+sondaCampo((f.cab[0]||'SONDA/POÇO:'),'poco',d.poco)+f.cab.filter(c=>/CONTROLE/.test(c)).map(c=>sondaCampo(c,'controle',d.controle)).join('')
+   +f.secoes.map((s,i)=>`<div class="cks">${esc(s[0])}</div><div class="ckc">${f.marca?`<div class="row sb"><span class="muted sm">${s[1].filter((x,j)=>d.resp[i+'.'+j]).length} de ${s[1].length}</span><button type="button" class="lnk" data-sall="${i}">Restantes = SIM</button></div>`:''}${s[1].map((x,j)=>{const k=i+'.'+j,v=d.resp[k];return `<div class="ckr"><span class="t"><i>${esc(x[0])}</i>${esc(x[1])}${x[2]?`<br><span class="muted sm">${esc(x[2])}</span>`:''}</span>${f.marca?`<div class="seg" role="group">${[['S','SIM','s'],['N','NÃO','n'],['NA','NA','na']].map(([c,l,cl])=>`<button type="button" class="${cl} ${v===c?'on':''}" data-sr="${k}" data-v="${c}" aria-pressed="${v===c}">${l}</button>`).join('')}</div>`:''}</div>`;}).join('')}</div>`).join('')
+   +(f.fixas.length?`<div class="note b"><b>RECOMENDAÇÕES ADICIONAIS</b>${f.fixas.map(esc).join('<br>')}</div>`:'')
+   +(f.marca?sondaCampo('Recomendações adicionais','adic',d.adic,true)+sondaCampo(f.obs||'OBSERVAÇÕES','obs',d.obs,true):`<button type="button" class="chip ${d.ciente?'on':''}" data-sx="ciente">A equipe está ciente das recomendações</button>`)
+   +(f.aviso?`<div class="note o"><b>${esc(f.aviso)}</b></div>`:'')+(f.frase?`<div class="note b">${esc(f.frase)}</div>`:'')
+   +(f.assoc?sondaCampo((f.tipo==='RS'?'RS':'LV')+' associada à APT do dia','assocData',d.assocData,false,'date')+sondaCampo('às (hora)','assocHora',d.assocHora,false,'time'):'')
+   +sondaPessoas(d,f.assin==='envolvidos'?'Assinatura dos envolvidos':f.assin==='responsaveis'?'RESPONSÁVEIS PELA LISTA DE VERIFICAÇÃO':'Ciência da equipe');
+}
+function validarSonda(dr,msgs,keys){const d=sondaEsqueleto(dr.dados),f=sondaF(d.form);if(!f){msgs.push('Escolha o formulário de sonda.');return;}
+  if(!d.equipe.some(x=>x.nome))msgs.push('Inclua ao menos uma pessoa da equipe.');
+  if(f.tipo==='APT'){const a=d.apt;if(!a.tarefa)msgs.push('APT: descreva a tarefa.');if(!a.q)msgs.push('APT: responda sobre as Regras de Ouro.');if(a.q==='N'&&!a.corrigido)msgs.push('APT: corrija as pendências e marque CORRIGIDO.');return;}
+  if(!d.poco)msgs.push('Informe a sonda/poço.');
+  if(!f.marca){if(!d.ciente)msgs.push('Confirme a ciência das recomendações.');return;}
+  const tot=f.secoes.reduce((t,x)=>t+x[1].length,0),fal=tot-Object.keys(d.resp).length;if(fal>0)msgs.push('Responda todos os itens: '+fal+' sem resposta.');
+  if(f.obs&&Object.values(d.resp).includes('N')&&!d.obs)msgs.push('Há resposta NÃO: preencha as observações.');}
+function rowsSonda(r,rows){const d=r.dados,f=sondaF(d.form);if(!f)return;rows.push(['Formulário',f.codigo+' Rev. '+f.rev+' · '+(f.tipo==='APT'?'':f.tipo+' · ')+f.proc]);
+  if(d.poco)rows.push(['Sonda/poço',d.poco]);
+  if(f.tipo==='APT'){const a=d.apt||{};rows.push(['Tarefa',a.tarefa||'—'],['Regras de Ouro marcadas',(a.regras||[]).join(', ')||'—'],['Todas atendidas?',a.q==='S'?'SIM':a.q==='N'?'NÃO'+(a.corrigido?' · CORRIGIDO':''):'—'],['Operações analisadas',(a.ops||[]).join(', ')||'—']);if(a.rec)rows.push(['Recomendações',a.rec]);}
+  else if(f.marca)f.secoes.forEach((s,i)=>s[1].forEach((x,j)=>rows.push([(x[0]?x[0]+' · ':'')+x[1],({S:'SIM',N:'NÃO',NA:'NA'})[(d.resp||{})[i+'.'+j]]||'—'])));
+  if(d.obs)rows.push(['Observações',d.obs]);if((d.equipe||[]).length)rows.push(['Equipe',d.equipe.map(x=>[x.nome,x.funcao,x.matricula].filter(Boolean).join(' · ')).join('\n')]);}
+function sondaGrava(path,val){const p=path.split('.');let o=S.draft.dados;for(let i=0;i<p.length-1;i++){if(o[p[i]]==null)o[p[i]]=/^\d+$/.test(p[i+1])?[]:{};o=o[p[i]];}o[p[p.length-1]]=val;}
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.sd;if(k&&S.draft)sondaGrava(k,e.target.value);});
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.sf&&S.draft){const d=S.draft.dados;d.form=e.target.value;d.resp={};d.ciente=false;d.apt={regras:[],ops:[],registros:[],verif:[]};render(true);}});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-sr],[data-sall],[data-sm],[data-sq],[data-sx]');if(!b||!S.draft||S.draft.modulo!=='sonda')return;const d=sondaEsqueleto(S.draft.dados),x=b.dataset;
+  if(x.sr!==undefined)d.resp[x.sr]=x.v;
+  else if(x.sall!==undefined){const f=sondaF(d.form);f.secoes[+x.sall][1].forEach((y,j)=>{const k=x.sall+'.'+j;if(!d.resp[k])d.resp[k]='S';});}
+  else if(x.sm){const l=d.apt[x.sm],i=l.indexOf(x.v);i<0?l.push(x.v):l.splice(i,1);}
+  else if(x.sq)d.apt.q=x.sq;
+  else if(x.sx==='pessoa')d.equipe.push({nome:'',funcao:'',matricula:''});
+  else if(x.sx==='registro')d.apt.registros.push({});
+  else if(x.sx==='verif')d.apt.verif.push({});
+  else d[x.sx==='corrigido'?'apt':'ciente']=x.sx==='corrigido'?Object.assign(d.apt,{corrigido:!d.apt.corrigido}):!d.ciente;
+  render(true);});
+
 
 </script>
 </body>

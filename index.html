@@ -224,6 +224,9 @@ body.avb-on main{padding-bottom:92px}
 .apb{display:inline-block;min-width:26px;text-align:center;font-size:11px;font-weight:700;border:1.5px solid;border-radius:6px;padding:2px 3px}
 .apt{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;font-size:12.5px;line-height:1.45}.apt small{display:block;font-size:11px;color:#5F68A3;font-weight:700;text-transform:uppercase;letter-spacing:.3px}
 .aps{display:flex;flex-direction:column;gap:2px;font-size:11px;color:#5F68A3}.aps select{min-height:38px;padding:4px 6px;min-width:70px}
+.pn-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pn-k{background:#fff;border:1px solid var(--n20);border-top:4px solid var(--navy);border-radius:12px;padding:10px;text-align:left;font:inherit;color:inherit;cursor:pointer}.pn-k:disabled{cursor:default;opacity:1}.pn-k.on{background:var(--b20)}.pn-k strong{display:block;font:800 26px/1.1 'Exo 2',sans-serif;color:var(--navy)}.pn-k span{font-size:12px;color:var(--mute)}
+.pn-sc{overflow-x:auto;background:#fff;border:1px solid var(--n20);border-radius:12px}table.pn{width:100%;border-collapse:collapse;font-size:13px}table.pn th{background:var(--navy);color:#fff;text-align:left;padding:8px;font-weight:600}table.pn td{padding:8px;border-top:1px solid var(--n20);vertical-align:top}
+.pn-bar{display:grid;grid-template-columns:minmax(0,45%) 1fr 28px;gap:8px;align-items:center;font-size:13px}.pn-bar div{background:var(--soft);border-radius:6px;height:12px}.pn-bar i{display:block;height:12px;border-radius:6px}.pn-bar b{text-align:right}
 </style>
 <style>
 #avManual[hidden],#avManual [hidden],#avBoot[hidden],#avBoot [hidden]{display:none!important}
@@ -627,6 +630,7 @@ const OFF = (function () {
 
 </script>
 <script>
+const PAINEL_INI=/(?:^|[?&])app=painel(?:&|$)/.test(location.search);
 /* Operação Integra BP (?app=integra): visão só de Sondas sobre os mesmos formulários, fluxo, PDF e e-mails. */
 const INTEGRA=/(?:^|[?&])app=integra(?:&|$)/.test(location.search),INT_MOD=['sonda','apr'];
 function integraVisao(){if(!INTEGRA)return;if(S.cfg&&S.cfg.modulos)for(const k in S.cfg.modulos)if(!INT_MOD.includes(k))S.cfg.modulos[k].oculto=true;S.lista=(S.lista||[]).filter(r=>INT_MOD.includes(r.modulo));}
@@ -731,7 +735,7 @@ function validar(dr){
 function render(keep){
   const y=window.scrollY;
   $('#app').dataset.s=S.screen;
-  $('#app').innerHTML=S.screen==='form'?vForm():S.screen==='detail'?vDetail():S.screen==='admin'?vAdmin():S.screen==='filaFotos'?vFilaFotos():S.screen==='lixeira'?vLixeira():vHome();
+  $('#app').innerHTML=S.screen==='form'?vForm():S.screen==='detail'?vDetail():S.screen==='admin'?vAdmin():S.screen==='filaFotos'?vFilaFotos():S.screen==='lixeira'?vLixeira():S.screen==='painel'?vPainel():vHome();
   if(S.screen==='home')renderList();
   if(window.AVSMS_BOOT) window.AVSMS_BOOT.montarMenu();
   renderSheet();
@@ -751,6 +755,7 @@ function vHome(){
   <main>${OFF.controlesHtml()}${OFF.homeHtml()}
     <div id="avManualSlot"></div>
     ${vPinHome()}
+    <button class="queue" data-a="painel"><div><b>Painel de indicadores</b><span>Quantidades por sonda/unidade, procedimentos e relatórios</span></div></button>
     <button class="queue" data-a="filaFotos"><div><b>Validação de fotos</b><span>Solicitações atribuídas a você</span></div></button>
     ${rev?`<button class="queue" data-a="queue"><div><b>Aguardando sua revisão</b><span>Sem autoaprovação</span></div><strong>${queue}</strong></button>`:''}
     ${c.papel!=='REVISOR'?`<section class="col"><h2 class="h2">Nova avaliação</h2><div class="tiles">${Object.keys(SIG).filter(k=>c.modulos[k]&&!c.modulos[k].oculto).map(k=>`<button class="tile" data-a="novo" data-m="${k}"><span class="badge">${SIG[k]}</span><b>${esc(c.modulos[k].nome)}</b><small>${esc(c.modulos[k].fonte)}</small></button>`).join('')}${!INTEGRA&&c.modulos.seguranca&&(S.cfg.seg||{}).MA?`<button class="tile" data-a="novo" data-m="seguranca" data-f="${esc(Object.keys(SEGOPC).find(k=>SEGOPC[k]==='MA'))}"><span class="badge">MA</span><b>Inspeção de meio ambiente</b><small>IT_SMS_007 F3 Rev. 02 · 25 itens · relatório somente ambiental</small></button>`:''}</div></section>`:''}
@@ -763,6 +768,65 @@ function vHome(){
       <div class="col10" id="lst"></div>
     </section>
   </main>`;
+}
+/* Painel de indicadores: calculado sobre os registros que o usuário pode ver (mesma regra de acesso da lista). */
+const PN_DOC={apr:'PRO_SMS_009 F1',auditoria:'PRO_SMS_004 F1',fotografico:'ID-100',seguranca:'IT_SMS_007',vcp:'PRO_SMS_003',autonomos:'PRO_SMS_023 F1',eventos:'PRO_SMS_016',criticos:'PRO_SMS_017',extintores:'PRO_SMS_008 F1',preop:'ID-209',ambiente:'PRO_SMS_012',perigos:'PRO_SMS_013'};
+const PN_CORES=['#293684','#3E7AC2','#E8AA21','#F7873B','#A8B937','#5F68A3'];
+const PNF={per:'tudo',unid:'',orig:'',st:''};
+const PN_PER={tudo:'Todo o período',mes:'Mês atual',d30:'30 dias',d90:'90 dias'};
+const pnUnid=u=>{const t=String(u||'').trim();return /145/.test(t)?'SPT 145':/alago|algoin/i.test(t)?'Base Alagoinhas':/^sede$/i.test(t)?'Sede':(t||'Sem unidade');};
+const pnNome=m=>(S.cfg.modulos[m]&&S.cfg.modulos[m].nome)||SIG[m]||m;
+const pnOrig=r=>r.modulo==='sonda'||r.modulo==='apr'?'Integra BP':'Avaliação SMS';
+const pnDias=iso=>{const t=Date.parse(iso);return isNaN(t)?0:Math.max(0,Math.floor((Date.now()-t)/864e5));};
+function pnBase(){
+  const todos=S.lista.filter(r=>!/teste/i.test([r.titulo,r.unidade,r.regional].join(' ')));
+  const h=hoje(),corte=n=>{const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
+  const L=todos.filter(r=>{const d=String(r.data||'').slice(0,10);
+    return (PNF.per==='tudo'||(PNF.per==='mes'?d.slice(0,7)===h.slice(0,7):d>=corte(PNF.per==='d30'?30:90)))&&(!PNF.unid||pnUnid(r.unidade)===PNF.unid)&&(!PNF.orig||pnOrig(r)===PNF.orig);});
+  return{todos,L,nT:S.lista.length-todos.length};
+}
+function pnDocNome(r){
+  const f=r.modulo==='sonda'?sondaF(r.form):null;
+  return{doc:f?f.codigo+' Rev. '+f.rev:r.modulo==='seguranca'?('IT_SMS_007 '+String(r.formulario||'').split(' ')[0]).trim():(PN_DOC[r.modulo]||''),nome:f?f.tipo+' · '+String(f.proc).replace(/\s+/g,' '):pnNome(r.modulo)};
+}
+function pnTab(cab,linhas){return `<div class="pn-sc"><table class="pn"><thead><tr>${cab.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${linhas.length?linhas.map(l=>`<tr>${l.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${cab.length}">Nenhum registro.</td></tr>`}</tbody></table></div>`;}
+function pnBarras(itens){const max=Math.max(1,...itens.map(x=>x[1]));return itens.map((x,i)=>`<div class="pn-bar"><span>${esc(x[0])}</span><div><i style="width:${Math.round(100*x[1]/max)}%;background:${PN_CORES[i%PN_CORES.length]}"></i></div><b>${x[1]}</b></div>`).join('')||'<div class="empty">Nenhum registro.</div>';}
+function pnItem(r,extra){return `<button class="item" data-a="abrir" data-id="${esc(r.id)}"><span class="ico">${SIG[r.modulo]}</span><span class="grow col10" style="gap:5px"><span class="t">${esc(r.titulo)}</span><span class="muted" style="font-size:13px">${esc(r.unidade)} · ${esc(fmtD(r.data))} · ${esc(r.nome)}</span><span class="row" style="flex-wrap:wrap">${stBadge(r.status)}${extra||''}</span></span></button>`;}
+function pnChips(k,opcoes){return `<div class="scroller">${opcoes.map(o=>`<button class="fchip ${PNF[k]===o[0]?'on':''}" data-a="pnf" data-k="${k}" data-v="${esc(o[0])}">${esc(o[1])}</button>`).join('')}</div>`;}
+function vPainel(){
+  const{todos,L,nT}=pnBase();
+  const n=s=>L.filter(r=>r.status===s).length;
+  const desv=L.filter(r=>r.modulo==='auditoria').reduce((t,r)=>t+(r.desvios||0),0);
+  const pend=L.filter(r=>r.status!=='VALIDADO').sort((a,b)=>pnDias(b.atualizadoEm)-pnDias(a.atualizadoEm));
+  const mods=Object.keys(SIG).filter(m=>L.some(r=>r.modulo===m));
+  const conta=(arr,fn)=>{const m={};arr.forEach(r=>{const k=fn(r);m[k]=(m[k]||0)+1;});return Object.entries(m);};
+  const unids=conta(L,r=>pnUnid(r.unidade)).sort((a,b)=>b[1]-a[1]);
+  const proc={};
+  L.forEach(r=>{const d=pnDocNome(r),u=pnUnid(r.unidade),k=[u,d.doc,d.nome].join('|');(proc[k]||(proc[k]={u,doc:d.doc,nome:d.nome,q:0})).q++;});
+  const meses=conta(L,r=>String(r.data||'').slice(0,7)).sort().slice(-6).map(x=>[x[0].split('-').reverse().join('/'),x[1]]);
+  const rel=L.filter(r=>!PNF.st||r.status===PNF.st).sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+  const todasUnid=[...new Set(todos.map(r=>pnUnid(r.unidade)))].sort();
+  const kpi=(rot,val,st,i)=>`<button class="pn-k ${st!==null&&PNF.st===st&&st?'on':''}" style="border-top-color:${PN_CORES[i]}" ${st===null?'disabled':`data-a="pnf" data-k="st" data-v="${st}"`}><strong>${val}</strong><span>${rot}</span></button>`;
+  return `<div class="top"><button class="back" data-a="home" aria-label="Voltar">‹</button><div class="grow"><div class="ttl">Painel de indicadores</div><div class="muted sm">${INTEGRA?'Operação Integra BP':'Avaliação SMS e Integra BP'}</div></div><img class="logo-interna" src="${LOGO_B}" alt="Braserv"></div>
+  <main>
+    <section class="col10">${pnChips('per',Object.entries(PN_PER))}${todasUnid.length>1?pnChips('unid',[['','Todas as unidades'],...todasUnid.map(u=>[u,u])]):''}${INTEGRA?'':pnChips('orig',[['','Os dois apps'],['Avaliação SMS','Avaliação SMS'],['Integra BP','Integra BP']])}</section>
+    <div class="pn-kpis">${kpi('Relatórios',L.length,'',0)}${kpi('Validados',n('VALIDADO'),'VALIDADO',4)}${kpi('Rascunhos',n('RASCUNHO'),'RASCUNHO',2)}${kpi('Em revisão',n('EM_REVISAO'),'EM_REVISAO',1)}${kpi('Devolvidos',n('PENDENTE'),'PENDENTE',3)}${kpi('Desvios',desv,null,5)}</div>
+    <section class="col10"><h2 class="sec">Pendências (${pend.length})</h2>${pend.slice(0,5).map(r=>pnItem(r,`<span class="badge" style="background:#FAEED3;color:#7A4E00">${pnDias(r.atualizadoEm)} dia(s) sem movimento</span>`)).join('')||'<div class="empty">Nada pendente.</div>'}${pend.length>5?'<span class="muted sm">Mostrando as 5 mais antigas.</span>':''}</section>
+    <section class="col10"><h2 class="sec">Por sonda ou unidade</h2>${pnTab(['Sonda / unidade',...mods.map(m=>SIG[m]),'Total','Validados'],unids.map(([u,q])=>{const l=L.filter(r=>pnUnid(r.unidade)===u);return[u,...mods.map(m=>l.filter(r=>r.modulo===m).length),q,Math.round(100*l.filter(r=>r.status==='VALIDADO').length/q)+'%'];}))}<span class="muted sm">${mods.map(m=>SIG[m]+' = '+esc(pnNome(m))).join(' · ')}</span></section>
+    <section class="col10"><h2 class="sec">Por tipo de relatório</h2>${pnBarras(conta(L,r=>pnNome(r.modulo)).sort((a,b)=>b[1]-a[1]))}</section>
+    <section class="col10"><h2 class="sec">Evolução por mês</h2>${pnBarras(meses)}</section>
+    <section class="col10"><h2 class="sec">Procedimentos realizados por unidade</h2>${pnTab(['Unidade','Documento','Procedimento ou formulário','Qtd.'],Object.values(proc).sort((a,b)=>a.u.localeCompare(b.u)||b.q-a.q).map(p=>[p.u,p.doc,p.nome,p.q]))}</section>
+    <section class="col10"><div class="row sb"><h2 class="sec">Relatórios (${rel.length})</h2><button class="lnk" data-a="pnCsv">Exportar planilha</button></div>${PNF.st?`<span class="muted sm">Filtrado por: ${esc(ST[PNF.st].l)}. Toque em "Relatórios" para ver todos.</span>`:''}${rel.slice(0,S.listLimit).map(r=>pnItem(r)).join('')||'<div class="empty">Nenhum registro neste filtro.</div>'}${rel.length>S.listLimit?'<button class="btn" data-a="mais">Mostrar mais registros</button>':''}</section>
+    <span class="muted sm">Mostra os registros que o seu perfil pode ver. Grafias com “145” contam como SPT 145 e com “Alagoinhas” como Base Alagoinhas.${nT?' Registros de teste fora da contagem: '+nT+'.':''}</span>
+  </main>`;
+}
+function pnCsv(){
+  const L=pnBase().L.filter(r=>!PNF.st||r.status===PNF.st);
+  if(!L.length)return toast('Nada para exportar neste filtro.');
+  const cel=v=>{let s=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
+  const linhas=[['Data','Aplicativo','Tipo','Documento','Procedimento ou formulário','Unidade informada','Unidade agrupada','Título','Situação','Responsável','Desvios']].concat(
+    L.map(r=>{const d=pnDocNome(r);return[fmtD(r.data),pnOrig(r),pnNome(r.modulo),d.doc,d.nome,r.unidade,pnUnid(r.unidade),r.titulo,(ST[r.status]||ST.RASCUNHO).l,r.nome,r.desvios||0];}));
+  baixar('painel-sms-'+hoje()+'.csv','text/csv',btoa(unescape(encodeURIComponent('﻿'+linhas.map(l=>l.map(cel).join(';')).join('\r\n')))));
 }
 function renderList(){
   const q=S.q.trim().toLowerCase(),c=S.cfg;
@@ -1269,6 +1333,9 @@ const A={
   },
   mais:()=>{S.listLimit+=50;renderList();},
   reload:async()=>{await recarregar();render(true);},
+  pnf:d=>{PNF[d.k]=d.v;S.listLimit=50;render(true);},
+  pnCsv:()=>pnCsv(),
+  painel:async()=>{S.screen='painel';S.sheet=null;render();await recarregar();render(true);},
   home:async()=>{S.screen='home';S.sheet=null;S.draft=null;render();await recarregar();render(true);},
   queue:()=>{S.fSt='EM_REVISAO';render(true);},
   fst:d=>{S.fSt=d.v;render(true);},fmod:d=>{S.fMod=d.v;render(true);},
@@ -2063,7 +2130,7 @@ window.addEventListener('beforeunload',e=>{if(S.draft){e.preventDefault();e.retu
 </script>
 <script>
 const mostrarHub = !TK_URL && location.hash !== '#entrar'
-  && !/(?:^|[?&])app=(?:avaliacao|integra)(?:&|$)/.test(location.search);
+  && !/(?:^|[?&])app=(?:avaliacao|integra|painel)(?:&|$)/.test(location.search);
 const cabecalhoEntrada = `<header class="hdr"><div class="b1"></div><div class="b2"></div><img class="logo rel" src="${LOGO_W}" alt="Braserv"></header>`;
 function mostrarEntrada(erro) {
   const abrirAvaliacao = erro || !mostrarHub;
@@ -2075,6 +2142,7 @@ function mostrarEntrada(erro) {
       <nav class="col10" aria-label="Sistemas BRASERV">
         <a class="btn p" href="?app=avaliacao">Avaliação SMS BP</a>
         <a class="btn p" href="?app=integra">Operação Integra BP · Sondas</a>
+        <a class="btn" href="?app=painel">Painel de indicadores SMS</a>
         <a class="btn" href="https://script.google.com/macros/s/AKfycbxbtNSiOquxJpSuxupt5fuJwNfw-Y20ox3lTSeQZTFmUBOomX6ey5yLIfaXb59X-omJ/exec?app=sms" rel="noreferrer">SMS Integra</a>
         <a class="btn" href="https://script.google.com/macros/s/AKfycbxbtNSiOquxJpSuxupt5fuJwNfw-Y20ox3lTSeQZTFmUBOomX6ey5yLIfaXb59X-omJ/exec?destino=id185" rel="noreferrer" aria-describedby="id185Acesso">Gestão Ambiental ID-185</a>
         <span class="muted sm" id="id185Acesso">Acesso online com o e-mail e PIN da Plataforma SMS.</span>
@@ -2099,7 +2167,7 @@ function mostrarEntrada(erro) {
     if (window.AVSMS_BOOT) window.AVSMS_BOOT.ready();
     return;
   }
-  try{S.cfg=await run('appIniciar');S.lista=await run('appListar');await OFF.iniciar();integraVisao();render();}
+  try{S.cfg=await run('appIniciar');S.lista=await run('appListar');await OFF.iniciar();integraVisao();if(PAINEL_INI)S.screen='painel';render();}
   catch(e){if(!TK_URL&&navigator.onLine&&!/Sem internet/.test(e.message)){try{localStorage.removeItem('avsms_tk');}catch(_){}}mostrarEntrada(e);}
   finally{if(document.getElementById('app').hasChildNodes())if (window.AVSMS_BOOT) window.AVSMS_BOOT.ready();}
 })();

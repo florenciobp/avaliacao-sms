@@ -1,0 +1,27 @@
+#smsModelos{position:fixed;inset:0;z-index:10000;overflow:auto;background:#f4f6fa;color:#17233c;font:15px/1.4 Arial,sans-serif}
+#smsModelos *{box-sizing:border-box}
+#smsModelos .sm-wrap{max-width:960px;margin:auto;padding:20px 16px 100px}
+#smsModelos .sm-head{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+#smsModelos .sm-head img{width:168px;height:auto}
+#smsModelos h1{font-size:23px;margin:14px 0 4px}
+#smsModelos h2{font-size:18px;margin:0 0 12px}
+#smsModelos h3{font-size:16px;margin:0 0 8px}
+#smsModelos p{margin:5px 0 14px}
+#smsModelos .sm-card{background:white;border:1px solid #d5dce8;border-radius:12px;padding:17px;margin:14px 0;box-shadow:0 2px 10px #16356d10}
+#smsModelos .sm-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#smsModelos .sm-row > *{min-width:0}
+#smsModelos .sm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#smsModelos label{display:block;font-weight:600;font-size:13px;margin:9px 0}
+#smsModelos input,#smsModelos textarea,#smsModelos select{display:block;width:100%;border:1px solid #bac7d9;border-radius:8px;background:white;color:#17233c;font:15px Arial,sans-serif;padding:10px;margin-top:5px;min-height:43px}
+#smsModelos textarea{min-height:95px;resize:vertical;white-space:pre-wrap}
+#smsModelos button{cursor:pointer;border:1px solid #203a81;background:white;border-radius:8px;color:#203a81;padding:10px 14px;min-height:43px;font:600 14px Arial,sans-serif}
+#smsModelos button.primary{background:#203a81;color:white}
+#smsModelos button:focus-visible,#smsModelos input:focus-visible,#smsModelos textarea:focus-visible{outline:3px solid #e3a92a;outline-offset:2px}
+#smsModelos .sm-muted{color:#536274;font-size:13px}
+#smsModelos .sm-note{border-left:4px solid #dfa937;background:#fff8e5;padding:10px 13px;border-radius:5px}
+#smsModelos .sm-item{border:1px solid #cbd5e2;border-radius:9px;padding:12px;margin:12px 0}
+#smsModelos .sm-photo{display:block;width:100%;max-height:200px;object-fit:contain;background:#edf1f6;margin-top:10px}
+#smsModelos .sm-voice{margin:4px 0 0;font-size:12px;min-height:35px;padding:5px 9px}
+#smsModelos .sm-toolbar{position:sticky;bottom:0;background:#fff;padding:12px;border-top:1px solid #cad4e0;display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
+#smsModelos .sm-listbutton{text-align:left;width:100%;display:flex;justify-content:space-between;gap:15px}
+@media(max-width:650px){#smsModelos .sm-grid{grid-template-columns:1fr}#smsModelos .sm-wrap{padding:12px 12px 100px}#smsModelos .sm-toolbar button{flex:1}}

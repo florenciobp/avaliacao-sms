@@ -17,7 +17,7 @@ este repositório guarda **somente a tela**: nenhum dado, senha ou link pessoal.
 Gerado a partir do `Index.html` do Apps Script por `build_pwa.py`. Para atualizar, substitua os arquivos deste repositório pelos novos.
 
 ## Modelos ID-100 e Alerta de SMS (piloto)
-- No app instalável, após entrar, abra **Modelos ID-100 e Alerta de SMS**.
+- No app instalável, em **Nova avaliação**, abra **RF · Relatório fotográfico ID-100** ou **AL · Alerta de SMS**. Os rascunhos ficam no botão **Rascunhos ID-100 e Alertas neste aparelho**, junto à lista de registros.
 - O ID-100 tem foto, observação e correção por item, ditado opcional, acompanhamento da necessidade e relatório de pendências. O Alerta segue os campos do formulário IT_SMS_003 F2 Rev. 06, com a marca BRASERV atual.
 - **Gerar PDF** abre uma visualização para usar **Imprimir / Salvar PDF** no navegador.
 - Os rascunhos e fotos destes modelos ficam apenas no IndexedDB do aparelho, separados pelo e-mail de acesso. Ainda não são enviados ao Apps Script, não entram na fila de revisão, nem aparecem na versão online hospedada no Apps Script. Não limpe os dados do navegador antes de salvar os PDFs necessários.

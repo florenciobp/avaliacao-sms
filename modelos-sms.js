@@ -34,12 +34,12 @@ const unidadeDe=d=>d.kind==='id100'?d.base:(d.unidade||d.local);
 const dataDe=d=>d.kind==='id100'?d.date:d.dataEmissao;
 const respDe=d=>d.kind==='id100'?d.responsavel:d.elaborador;
 const lido=async()=>(await query('readonly',s=>s.getAll())).filter(x=>x.owner===profile.email).map(migrar);
-const bloqueado=()=>doc&&doc.status==='Emitido';
+const bloqueado=()=>doc&&['Emitido','Em revisão','Aprovado'].includes(doc.status);
 /* gravações em fila: a mais nova nunca é sobrescrita por uma antiga */
 function gravar(){clearTimeout(timer);const d=doc;if(!d)return trava;const copia=JSON.parse(JSON.stringify(d));trava=trava.catch(()=>{}).then(()=>put(copia)).then(()=>selo('Salvo neste aparelho'));trava.catch(err=>selo('NÃO SALVO: '+(err&&err.message)));return trava;}
 function selo(t){const s=root&&root.querySelector('#smSalvo');if(s)s.textContent=t;}
 function changed(){if(!doc||bloqueado())return;doc.updated=Date.now();selo('Salvando…');clearTimeout(timer);timer=setTimeout(gravar,600);progresso();}
-const header=t=>`<div class="sm-head"><img src="logo-id100.png" alt="BRASERV"><button data-sm="close">Voltar ao Avaliação SMS</button></div><h1>${t}</h1><p class="sm-note">Rascunhos e fotos ficam somente neste aparelho. A revisão e aprovação pelo servidor ainda não estão ativas.</p>`;
+const header=t=>`<div class="sm-head"><img src="logo-id100.png" alt="BRASERV"><button data-sm="close">Voltar ao Avaliação SMS</button></div><h1>${t}</h1><p class="sm-note">Rascunhos e fotos ficam neste aparelho. Só saem dele quando você toca em “Enviar para revisão” (precisa de internet).</p>`;
 function field(path,label,value,o={}){const p=e(path),id='mf-'+p.replace(/[^a-z0-9]/gi,'-');
   return `<div class="sm-f"><label for="${id}">${e(label)}</label>${o.voz?`<button type="button" class="sm-voice" data-sm="voice" data-target="${id}">Ditar</button>`:''}${o.op?`<select id="${id}" data-mf="${p}">${o.op.map(v=>`<option value="${e(v)}" ${value===v?'selected':''}>${e(v||'Selecione')}</option>`).join('')}</select>`:o.area?`<textarea id="${id}" data-mf="${p}" rows="${o.rows||4}">${e(value)}</textarea>`:`<input id="${id}" data-mf="${p}" type="${o.type||'text'}" value="${e(value)}">`}</div>`;}
 const escolher=(alvo,rotulo,camera)=>`<label class="sm-file">${rotulo}<input type="file" accept="image/*" ${camera?'capture="environment"':'multiple'} data-photo="${alvo}"></label>`;
@@ -60,9 +60,9 @@ function faltando(d){const f=[];const v=(c,n)=>{if(!String(d[c]||'').trim())f.pu
   return f;}
 function progresso(){const s=root&&root.querySelector('#smProg');if(!s||!doc)return;const f=faltando(doc);s.textContent=f.length?f.length+' campo(s) a preencher para emitir':'Pronto para emitir';}
 function form(){const y=root.scrollTop,abertos=[...root.querySelectorAll('details')].map(x=>x.open);
-  root.innerHTML=`<div class="sm-wrap">${header(nomeTipo(doc))}<p class="sm-estado"><b>${doc.status}</b> · versão ${doc.versao} · <span id="smProg"></span> · <span id="smSalvo">Salvo neste aparelho</span></p><fieldset ${bloqueado()?'disabled':''}>${doc.kind==='id100'?idForm():alertForm()}</fieldset>
+  root.innerHTML=`<div class="sm-wrap">${header(nomeTipo(doc))}<p class="sm-estado"><b>${doc.status}</b> · versão ${doc.versao} · <span id="smProg"></span> · <span id="smSalvo">Salvo neste aparelho</span></p>${notaRev()}<fieldset ${bloqueado()?'disabled':''}>${doc.kind==='id100'?idForm():alertForm()}</fieldset>
 <div class="sm-card"><details><summary>Histórico</summary>${doc.historico.slice().reverse().map(h=>`<p>${new Date(h.em).toLocaleString('pt-BR')} · ${e(h.acao)} · versão ${h.versao} · ${e(h.por)}</p>`).join('')}</details></div></div>
-<div class="sm-toolbar"><button data-sm="back">Consulta</button><button class="primary" data-sm="preview">Visualizar / PDF</button><button data-sm="docx">Baixar DOCX</button>${bloqueado()?'<button data-sm="novaVersao">Nova versão</button>':'<button data-sm="emitir">Emitir</button>'}${doc.kind==='id100'?'<button data-sm="pending">Pendências</button>':''}</div>`;
+<div class="sm-toolbar"><button data-sm="back">Consulta</button><button class="primary" data-sm="preview">Visualizar / PDF</button><button data-sm="docx">Baixar DOCX</button>${doc.status==='Em revisão'?'<button data-sm="sincr">Atualizar situação</button>':bloqueado()?'<button data-sm="novaVersao">Nova versão</button>':'<button class="primary" data-sm="enviarRev">Enviar para revisão</button><button data-sm="emitir">Emitir</button>'}${doc.status==='Aprovado'&&doc.revisao&&doc.revisao.id?'<button data-sm="baixarAprov" data-q="pdf">PDF aprovado</button><button data-sm="baixarAprov" data-q="docx">DOCX aprovado</button>':''}${doc.kind==='id100'?'<button data-sm="pending">Pendências</button>':''}</div>`;
   root.querySelectorAll('details').forEach((x,i)=>x.open=!!abertos[i]);root.scrollTop=y;progresso();miniaturas();}
 const todasFotos=d=>d.kind==='id100'?d.items.flatMap(i=>i.photos):d.photos;
 const achar=id=>todasFotos(doc).find(p=>p.id===id);
@@ -72,8 +72,9 @@ function miniaturas(){root.querySelectorAll('[data-cv]').forEach(c=>{const p=ach
 /* ---------- consulta ---------- */
 function list(){doc=null;const f=filtro,opc=(k,l,ops)=>`<label>${l}<select data-filtro="${k}"><option value="">Todos</option>${ops.map(([v,t])=>`<option value="${e(v)}" ${f[k]===v?'selected':''}>${e(t)}</option>`).join('')}</select></label>`,txt=(k,l,t='search')=>`<label>${l}<input type="${t}" data-filtro="${k}" value="${e(f[k]||'')}"></label>`;
   root.innerHTML=`<div class="sm-wrap">${header('ID-100 e Alertas de SMS')}<div class="sm-card"><h2>Novo documento</h2><div class="sm-row"><button class="primary" data-sm="new" data-kind="id100">ID-100 · Registro fotográfico</button><button class="primary" data-sm="new" data-kind="alerta">Alerta de SMS</button><button data-sm="pendAll">Relatório de pendências</button></div></div>
-<div class="sm-card"><h2>Consulta neste aparelho</h2><div class="sm-grid">${opc('tipo','Tipo de documento',[['id100','ID-100'],['alerta','Alerta de SMS']])}${opc('regional','Regional',REG.map(r=>[r,r]))}${txt('unidade','Unidade ou sonda')}${txt('resp','Responsável')}${txt('de','Período: de','date')}${txt('ate','até','date')}${opc('status','Situação',[['Rascunho','Rascunho'],['Emitido','Emitido']])}${txt('numero','Número do documento')}</div><div id="smLista"></div></div></div>`;
-  linhasLista();}
+<div class="sm-card" id="smRev"><h2>Revisão e aprovação</h2><p class="sm-muted">Consultando…</p></div>
+<div class="sm-card"><h2>Consulta neste aparelho</h2><div class="sm-grid">${opc('tipo','Tipo de documento',[['id100','ID-100'],['alerta','Alerta de SMS']])}${opc('regional','Regional',REG.map(r=>[r,r]))}${txt('unidade','Unidade ou sonda')}${txt('resp','Responsável')}${txt('de','Período: de','date')}${txt('ate','até','date')}${opc('status','Situação',[['Rascunho','Rascunho'],['Em revisão','Em revisão'],['Devolvido','Devolvido'],['Aprovado','Aprovado'],['Emitido','Emitido']])}${txt('numero','Número do documento')}</div><div id="smLista"></div></div></div>`;
+  linhasLista();carregarRevisoes();}
 function linhasLista(){const f=filtro,tem=(a,b)=>!b||String(a||'').toLowerCase().includes(b.toLowerCase());
   const r=records.filter(d=>(!f.tipo||d.kind===f.tipo)&&(!f.regional||d.regional===f.regional)&&tem(unidadeDe(d),f.unidade)&&tem(respDe(d),f.resp)&&tem(d.numero,f.numero)&&(!f.status||d.status===f.status)&&(!f.de||dataDe(d)>=f.de)&&(!f.ate||dataDe(d)<=f.ate)).sort((a,b)=>b.updated-a.updated);
   root.querySelector('#smLista').innerHTML=`<p class="sm-muted">${r.length} documento(s)</p>`+r.map(d=>`<div class="sm-row sm-linha"><button class="sm-listbutton" data-sm="open" data-id="${e(d.id)}"><span><b>${nomeTipo(d)}${d.numero?' · nº '+e(d.numero):''}</b><br>${e(unidadeDe(d))||'Local não informado'} · ${br(dataDe(d))}</span><span>${d.status} · v${d.versao}</span></button>${d.status==='Rascunho'&&d.versao===1?`<button data-sm="delete" data-id="${e(d.id)}">Excluir</button>`:''}</div>`).join('');}
@@ -104,6 +105,48 @@ async function emitir(){const f=faltando(doc);if(f.length){alert('Preencha antes
 async function novaVersao(){const antigo=doc;doc=JSON.parse(JSON.stringify(antigo));doc.id=uid();doc.origem=antigo.origem||antigo.id;doc.versao=antigo.versao+1;doc.status='Rascunho';doc.updated=Date.now();doc.historico.push({em:Date.now(),por:profile.email,acao:'Nova versão a partir da '+antigo.versao,versao:doc.versao});await gravar();records=await lido();form();}
 function pendencias(docs){const rows=docs.flatMap(d=>d.items.map((x,i)=>({d,x,i}))).filter(({x})=>x.status!=='Concluída'&&(x.observacao||x.necessidade||x.correcao));
   const o=sobre();escala(o);const f=o.querySelector('iframe'),w=f.contentDocument;w.open();w.write(`<!doctype html><meta charset="utf-8"><title>Pendências ID-100</title><style>@page{size:A4 landscape;margin:10mm}body{font:10pt Arial;background:#fff;padding:12px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #000;padding:4px;text-align:left;vertical-align:top;white-space:pre-wrap}</style><h2>Relatório de pendências · ID-100</h2><p>${new Date().toLocaleDateString('pt-BR')} · ${rows.length} pendência(s)</p><table><tr><th>Local / data</th><th>Item</th><th>Observação / necessidade</th><th>Correção / ação</th><th>Responsável / prazo</th><th>Status</th></tr>${rows.map(({d,x,i})=>`<tr><td>${e(d.base)}\n${br(d.date)}</td><td>${i+1}</td><td>${e([x.observacao,x.necessidade].filter(Boolean).join('\n'))}</td><td>${e(x.correcao)}</td><td>${e(x.responsavelAcao)}\n${br(x.prazo)}</td><td>${e(x.status)}</td></tr>`).join('')}</table>`);w.close();o.querySelector('.sm-aviso').textContent=rows.length+' pendência(s). Este relatório é separado do ID-100.';}
+/* ---------- Fase 2: revisão e aprovação no servidor (só com internet e só quando a pessoa pede) ---------- */
+const api=(fn,...a)=>{if(typeof window.run!=='function')throw new Error('Abra pelo Avaliação SMS.');return window.run(fn,...a);};
+const quando=t=>t?' em '+new Date(t).toLocaleString('pt-BR'):'';
+function notaRev(){const r=doc&&doc.revisao;if(!r)return '';
+  if(doc.status==='Em revisão')return `<p class="sm-note">Enviado para revisão${quando(r.enviadoEm)}. Enquanto estiver em revisão, o documento não pode ser alterado.</p>`;
+  if(doc.status==='Devolvido')return `<p class="sm-note"><b>Devolvido por ${e(r.revisor)}</b>${quando(r.revisadoEm)}: ${e(r.parecer)}. Corrija e envie de novo.</p>`;
+  if(doc.status==='Aprovado')return `<p class="sm-note"><b>Aprovado por ${e(r.revisor)}</b>${quando(r.revisadoEm)}${r.parecer?': '+e(r.parecer):''}. Alterações só em uma nova versão.</p>`;
+  return '';}
+async function enviarRevisao(){const f=faltando(doc);if(f.length){alert('Preencha antes de enviar:\n• '+f.join('\n• '));return;}
+  if(!doc.regional){alert('Informe a regional antes de enviar.');return;}
+  if(!navigator.onLine){alert('Sem internet: o envio para revisão precisa de conexão. O documento continua salvo neste aparelho.');return;}
+  if(!confirm('Enviar este documento para revisão? Enquanto estiver em revisão ele não poderá ser alterado.'))return;
+  await gravar();selo('Enviando para revisão…');
+  const r=await api('appModeloEnviarRevisao',doc);
+  doc.status='Em revisão';doc.revisao={id:r.id,enviadoEm:r.enviadoEm};doc.updated=Date.now();
+  doc.historico.push({em:Date.now(),por:profile.email,acao:'Enviado para revisão',versao:doc.versao});await gravar();records=await lido();form();}
+async function sincronizar(avisar){const ab=records.filter(d=>d.status==='Em revisão');
+  if(!ab.length||!navigator.onLine){if(avisar)alert(navigator.onLine?'Nenhum documento em revisão.':'Sem internet.');return 0;}
+  const res=await api('appModeloStatus',ab.map(d=>d.id));let n=0;
+  for(const d of ab){const s=res.filter(x=>x.docId===d.id&&x.versao===d.versao).pop();if(!s||s.estado==='EM_REVISAO')continue;
+    d.status=s.estado==='APROVADO'?'Aprovado':'Devolvido';d.revisao=Object.assign({},d.revisao,{id:s.id,revisor:s.revisor,revisadoEm:s.revisadoEm,parecer:s.parecer});d.updated=Date.now();
+    d.historico.push({em:Date.now(),por:s.revisor,acao:d.status==='Aprovado'?'Aprovado no servidor':'Devolvido com parecer',versao:d.versao});await put(d);n++;}
+  records=await lido();if(avisar)alert(n?n+' documento(s) atualizado(s).':'Ainda em revisão.');return n;}
+async function carregarRevisoes(){const box=root&&root.querySelector('#smRev');if(!box)return;
+  if(!navigator.onLine){box.innerHTML='<h2>Revisão e aprovação</h2><p class="sm-muted">Sem internet: a fila de revisão aparece quando houver conexão.</p>';return;}
+  try{const l=await api('appModelosRevisaoListar');if(!root||!root.querySelector('#smRev'))return;const para=l.filter(x=>x.podeDecidir);
+    const est={EM_REVISAO:'Em revisão',APROVADO:'Aprovado',DEVOLVIDO:'Devolvido'};
+    const linha=x=>`<div class="sm-row sm-linha"><span><b>${e(x.tipoNome)}${x.numero?' · nº '+e(x.numero):''} · v${x.versao}</b><br>${e(x.unidade||x.titulo||'')} · ${e(x.regional)} · ${e(x.autor)} · ${est[x.estado]||e(x.estado)}</span>${x.podeDecidir?`<button class="primary" data-sm="revAbrir" data-id="${e(x.id)}">Revisar</button>`:''}${x.estado==='APROVADO'&&x.temArquivos?`${x.temPdf?`<button data-sm="baixarAprov" data-q="pdf" data-id="${e(x.id)}">PDF</button>`:''}<button data-sm="baixarAprov" data-q="docx" data-id="${e(x.id)}">DOCX</button>`:''}</div>`;
+    box.innerHTML=`<h2>Revisão e aprovação</h2><p class="sm-muted">${para.length} documento(s) aguardando sua decisão.</p>${para.map(linha).join('')}<details><summary>Enviados e decididos no servidor (${l.length})</summary>${l.map(linha).join('')||'<p class="sm-muted">Nada enviado ainda.</p>'}</details>`;
+  }catch(err){box.innerHTML='<h2>Revisão e aprovação</h2><p class="sm-muted">Não foi possível consultar a fila: '+e(err&&err.message)+'</p>';}}
+let revAtual=null;
+async function revAbrir(id){const r=await api('appModeloRevisaoAbrir',id);revAtual=r;const o=sobre();
+  o.querySelector('.sm-barra').innerHTML='<button data-sm="prevClose">Voltar</button><textarea id="smParecer" rows="2" placeholder="Parecer (obrigatório para devolver)" style="flex:1;min-width:180px"></textarea><button data-sm="revDevolver">Devolver</button><button class="primary" data-sm="revAprovar">Aprovar</button>';
+  escala(o);const p=await window.AVSMS_SAIDA.paginas(o.querySelector('iframe'),r.doc);
+  o.querySelector('.sm-aviso').textContent=r.resumo.tipoNome+' · versão '+r.resumo.versao+' · autor '+r.resumo.autor+' · '+p.total+' página(s)'+(p.avisos.length?' · '+p.avisos.join(' '):'');}
+async function revDecidir(dec){if(!revAtual)return;const par=((q('#smParecer')||{}).value||'').trim();
+  if(dec==='DEVOLVIDO'&&par.length<5){alert('Escreva o parecer da devolução.');return;}
+  if(!confirm(dec==='APROVADO'?'Aprovar este documento? A versão aprovada fica guardada e não pode ser alterada.':'Devolver ao autor com este parecer?'))return;
+  let b64='';if(dec==='APROVADO'){const blob=await window.AVSMS_SAIDA.docx(revAtual.doc);b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=()=>no(fr.error);fr.readAsDataURL(blob);});}
+  const r=await api('appModeloDecidir',revAtual.resumo.id,dec,par,b64);revAtual=null;const pv=q('#smPrev');if(pv)pv.remove();
+  alert(dec==='APROVADO'?'Aprovado. DOCX'+(r.pdf?' e PDF guardados':' guardado')+' na pasta de aprovados.':'Devolvido ao autor com o parecer.');if(!doc)list();}
+async function baixarAprov(id,qual){if(!id)return;const r=await api('appModeloBaixar',id,qual);const bin=atob(r.b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);baixar(new Blob([u],{type:r.mime}),r.nome);}
 function setPath(o,path,v){const p=path.split('.');let x=o;for(let i=0;i<p.length-1;i++)x=x[p[i]];x[p.at(-1)]=v;}
 const mover=(a,i,d)=>{const j=i+d;if(j>=0&&j<a.length)[a[i],a[j]]=[a[j],a[i]];};
 async function act(a,b){try{
@@ -125,6 +168,12 @@ async function act(a,b){try{
   if(a==='edCancel'){q('#smEd').remove();ed=null;return;}
   if(a==='edOk'){ed.p.marks=ed.marks;q('#smEd').remove();ed=null;changed();miniaturas();return;}
   if(a==='novaVersao'){await novaVersao();return;}
+  if(a==='enviarRev'){if(doc&&!bloqueado())await enviarRevisao();return;}
+  if(a==='sincr'){const id=doc&&doc.id;await sincronizar(true);if(id){doc=records.find(x=>x.id===id)||doc;form();}return;}
+  if(a==='revAbrir'){await revAbrir(b.dataset.id);return;}
+  if(a==='revAprovar'){await revDecidir('APROVADO');return;}
+  if(a==='revDevolver'){await revDecidir('DEVOLVIDO');return;}
+  if(a==='baixarAprov'){await baixarAprov(b.dataset.id||(doc&&doc.revisao&&doc.revisao.id),b.dataset.q);return;}
   if(!doc||bloqueado())return;
   if(a==='emitir'){await emitir();return;}
   if(a==='addItem')doc.items.push(item());
@@ -144,6 +193,7 @@ async function open(user={}){
   if(root)return;profile=user;if(!profile.email){alert('Entre no Avaliação SMS para usar os modelos.');return;}
   try{records=await lido();}catch(err){alert('Não foi possível abrir os rascunhos locais: '+err.message);return;}
   root=document.createElement('section');root.id='smsModelos';root.setAttribute('aria-label','Modelos documentais de SMS');document.body.appendChild(root);q('#app').style.display='none';list();
+  sincronizar(false).then(n=>{if(n&&root&&!doc)list();}).catch(()=>{});
   root.addEventListener('click',ev=>{const b=ev.target.closest('[data-sm]');if(b){ev.preventDefault();act(b.dataset.sm,b);}});
   root.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.filtro){filtro[t.dataset.filtro]=t.value;linhasLista();return;}if(!doc||!t.dataset.mf)return;setPath(doc,t.dataset.mf,t.value);changed();});
   root.addEventListener('change',async ev=>{const t=ev.target;try{if(t.type==='file')await incluir(t);else if(t.dataset.mf==='tipo')form();}catch(err){alert('Foto não incluída: '+err.message);}});

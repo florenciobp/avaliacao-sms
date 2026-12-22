@@ -1,7 +1,7 @@
 /* Avaliação SMS · service worker: guarda a tela do app no celular para abrir sem internet.
    A API (script.google.com) nunca passa pelo cache: dados e envios são tratados pelo próprio app. */
-const V = 'avsms-bp-2.29.3-2026-12-22';
-const SHELL = ['./', './index.html', './modelos-sms.js?v=2', './modelos-sms.css', './offline/', './manifest.webmanifest', './favicon.png', './app-icon-192.png', './app-icon-512.png', './app-icon-maskable-192.png', './app-icon-maskable-512.png', './app-icon-apple-180.png', './recovery.html', './hub/', './hub/braserv.png', './hub/acessos.css', './hub/gestao-ambiental.html',
+const V = 'avsms-bp-2.29.4-2026-12-22';
+const SHELL = ['./', './index.html', './modelos-sms.js?v=3', './modelos-sms.css', './offline/', './manifest.webmanifest', './favicon.png', './app-icon-192.png', './app-icon-512.png', './app-icon-maskable-192.png', './app-icon-apple-180.png', './recovery.html', './hub/', './hub/braserv.png', './hub/acessos.css', './hub/gestao-ambiental.html',
   './compat.html', './sistemas-app.css', './instalacao-sistemas.js', './sms-integra-192.png', './sms-integra-512.png', './sms-integra-app.html', './sms-integra.webmanifest', './gestao-ambiental-192.png', './gestao-ambiental-512.png', './gestao-ambiental-app.html', './gestao-ambiental.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL))); });
 self.addEventListener('message', e => {

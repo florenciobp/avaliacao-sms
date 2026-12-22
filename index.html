@@ -977,7 +977,7 @@ function vDetail(){
   let acts;
   if(r.edita)acts=`<button class="btn" data-a="pdf">PDF</button><button class="btn p" data-a="editar">Editar</button>`;
   else if(r.revisa)acts=`<button class="btn" data-a="devolver">Devolver</button><button class="btn p" data-a="validar">Validar e assinar</button>`;
-  else acts=`<button class="btn p" data-a="pdf">${r.status==='VALIDADO'?'Gerar PDF':'Gerar minuta em PDF'}</button>`;
+  else acts=`<button class="btn p" data-a="pdf">Gerar PDF</button>`;
   const fotos=md?md.fotos:(a.fotos||[]).map(f=>({id:f.id,src:'',item:f.item||''}));
   return `<div class="top"><button class="back" data-a="home" aria-label="Voltar">‹</button><div class="grow"><div class="ttl">Registro</div><div class="muted sm">${esc(r.id.slice(0,8).toUpperCase())} · v${r.versao}</div></div><img class="logo-interna" src="${LOGO_B}" alt="Braserv"></div>
   <main>

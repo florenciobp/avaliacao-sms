@@ -757,12 +757,12 @@ function vHome(){
     ${vPinHome()}
     <button class="queue" data-a="painel"><div><b>Painel de indicadores</b><span>Quantidades por sonda/unidade, procedimentos e relatórios</span></div></button>
     <button class="queue" data-a="filaFotos"><div><b>Validação de fotos</b><span>Solicitações atribuídas a você</span></div></button>
-    ${!INTEGRA?'<button class="queue" data-a="modelosSms"><div><b>Modelos ID-100 e Alerta de SMS</b><span>Preencher, ditar observações e gerar os documentos e as pendências</span></div></button>':''}
     ${rev?`<button class="queue" data-a="queue"><div><b>Aguardando sua revisão</b><span>Sem autoaprovação</span></div><strong>${queue}</strong></button>`:''}
-    ${c.papel!=='REVISOR'?`<section class="col"><h2 class="h2">Nova avaliação</h2><div class="tiles">${Object.keys(SIG).filter(k=>c.modulos[k]&&!c.modulos[k].oculto).map(k=>`<button class="tile" data-a="novo" data-m="${k}"><span class="badge">${SIG[k]}</span><b>${esc(c.modulos[k].nome)}</b><small>${esc(c.modulos[k].fonte)}</small></button>`).join('')}${!INTEGRA&&c.modulos.seguranca&&(S.cfg.seg||{}).MA?`<button class="tile" data-a="novo" data-m="seguranca" data-f="${esc(Object.keys(SEGOPC).find(k=>SEGOPC[k]==='MA'))}"><span class="badge">MA</span><b>Inspeção de meio ambiente</b><small>IT_SMS_007 F3 Rev. 02 · 25 itens · relatório somente ambiental</small></button>`:''}</div></section>`:''}
+    ${c.papel!=='REVISOR'?`<section class="col"><h2 class="h2">Nova avaliação</h2><div class="tiles">${Object.keys(SIG).filter(k=>c.modulos[k]&&!c.modulos[k].oculto).map(k=>k==='fotografico'?`<button class="tile" data-a="novoModelo" data-kind="id100"><span class="badge">RF</span><b>Relatório fotográfico · ID-100</b><small>ID-100 Rev. 03 · observação e correção por item</small></button>`:`<button class="tile" data-a="novo" data-m="${k}"><span class="badge">${SIG[k]}</span><b>${esc(c.modulos[k].nome)}</b><small>${esc(c.modulos[k].fonte)}</small></button>`).join('')}${!INTEGRA?'<button class="tile" data-a="novoModelo" data-kind="alerta"><span class="badge">AL</span><b>Alerta de SMS</b><small>IT_SMS_003 F2 Rev. 06 · registro e sinalização</small></button>':''}${!INTEGRA&&c.modulos.seguranca&&(S.cfg.seg||{}).MA?`<button class="tile" data-a="novo" data-m="seguranca" data-f="${esc(Object.keys(SEGOPC).find(k=>SEGOPC[k]==='MA'))}"><span class="badge">MA</span><b>Inspeção de meio ambiente</b><small>IT_SMS_007 F3 Rev. 02 · 25 itens · relatório somente ambiental</small></button>`:''}</div></section>`:''}
     <section class="col">
       <div class="row sb"><h2 class="h2">${c.papel==='AUTOR'?'Meus registros':'Registros da regional'}</h2><span class="muted sm" id="cnt"></span></div>
       ${c.lixeira?'<button class="btn" data-a="abrirLixeira">Lixeira de registros</button>':''}
+      ${!INTEGRA?'<button class="btn" data-a="modelosSms">Rascunhos ID-100 e Alertas neste aparelho</button>':''}
       <input class="inp" id="q" placeholder="Buscar por título, unidade ou responsável" value="${esc(S.q)}">
       <div class="scroller">${['Todos','RASCUNHO','EM_REVISAO','PENDENTE','VALIDADO'].map(k=>`<button class="fchip ${S.fSt===k?'on':''}" data-a="fst" data-v="${k}">${k==='Todos'?'Todos':ST[k].l} ${cnt(k)}</button>`).join('')}</div>
       <div class="scroller">${['Todos',...(INTEGRA?INT_MOD:Object.keys(SIG))].map(k=>`<button class="fchip sq ${S.fMod===k?'on':''}" data-a="fmod" data-v="${k}">${k==='Todos'?'Todos':SIG[k]}</button>`).join('')}</div>
@@ -1231,6 +1231,7 @@ async function abrirAdmin(){try{S.adm=await call('Carregando usuários…','appA
 function copiar(t){const done=()=>toast('Link copiado.');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(()=>prompt('Copie o link:',t));}else prompt('Copie o link:',t);}
 const A={
   modelosSms:()=>window.AVSMS_MODELOS.open({nome:S.cfg.nome||'',email:S.cfg.email||'',unidade:S.draft?.unidade||''}),
+  novoModelo:d=>window.AVSMS_MODELOS.openKind(d.kind,{nome:S.cfg.nome||'',email:S.cfg.email||'',unidade:''}),
   abrirLixeira:async()=>{
     if(!S.cfg?.lixeira) return;
     try{S.lixeira=await call('Abrindo lixeira…','appLixeiraListar');S.screen='lixeira';render();}
@@ -2390,6 +2391,6 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 
 </script>
 <link rel="stylesheet" href="modelos-sms.css">
-<script src="modelos-sms.js?v=2"></script>
+<script src="modelos-sms.js?v=3"></script>
 </body>
 </html>

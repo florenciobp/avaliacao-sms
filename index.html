@@ -757,6 +757,7 @@ function vHome(){
     ${vPinHome()}
     <button class="queue" data-a="painel"><div><b>Painel de indicadores</b><span>Quantidades por sonda/unidade, procedimentos e relatórios</span></div></button>
     <button class="queue" data-a="filaFotos"><div><b>Validação de fotos</b><span>Solicitações atribuídas a você</span></div></button>
+    ${!INTEGRA?'<button class="queue" data-a="modelosSms"><div><b>Modelos ID-100 e Alerta de SMS</b><span>Preencher, ditar observações e gerar os documentos e as pendências</span></div></button>':''}
     ${rev?`<button class="queue" data-a="queue"><div><b>Aguardando sua revisão</b><span>Sem autoaprovação</span></div><strong>${queue}</strong></button>`:''}
     ${c.papel!=='REVISOR'?`<section class="col"><h2 class="h2">Nova avaliação</h2><div class="tiles">${Object.keys(SIG).filter(k=>c.modulos[k]&&!c.modulos[k].oculto).map(k=>`<button class="tile" data-a="novo" data-m="${k}"><span class="badge">${SIG[k]}</span><b>${esc(c.modulos[k].nome)}</b><small>${esc(c.modulos[k].fonte)}</small></button>`).join('')}${!INTEGRA&&c.modulos.seguranca&&(S.cfg.seg||{}).MA?`<button class="tile" data-a="novo" data-m="seguranca" data-f="${esc(Object.keys(SEGOPC).find(k=>SEGOPC[k]==='MA'))}"><span class="badge">MA</span><b>Inspeção de meio ambiente</b><small>IT_SMS_007 F3 Rev. 02 · 25 itens · relatório somente ambiental</small></button>`:''}</div></section>`:''}
     <section class="col">
@@ -1229,6 +1230,7 @@ const usrLer=()=>{const s=S.sheet;Object.assign(s.u,{email:$('#uEmail').value.tr
 async function abrirAdmin(){try{S.adm=await call('Carregando usuários…','appAdminListar');}catch(e){toast(e.message);return;}S.screen='admin';render();run('appRevisoresListar').then(v=>{S.revs=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appEmailsListar').then(v=>{S.mails=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appAdminVersao').then(v=>{S.ver=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appAdminLinksCfg').then(v=>{S.lnk=v;if(S.screen==='admin')render(true);}).catch(()=>{});}
 function copiar(t){const done=()=>toast('Link copiado.');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(()=>prompt('Copie o link:',t));}else prompt('Copie o link:',t);}
 const A={
+  modelosSms:()=>window.AVSMS_MODELOS.open({nome:S.cfg.nome||'',email:S.cfg.email||'',unidade:S.draft?.unidade||''}),
   abrirLixeira:async()=>{
     if(!S.cfg?.lixeira) return;
     try{S.lixeira=await call('Abrindo lixeira…','appLixeiraListar');S.screen='lixeira';render();}
@@ -2387,5 +2389,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 
 
 </script>
+<link rel="stylesheet" href="modelos-sms.css">
+<script src="modelos-sms.js"></script>
 </body>
 </html>

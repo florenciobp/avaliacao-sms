@@ -639,7 +639,7 @@ const TK=(function(t){try{if(t){localStorage.setItem('avsms_tk',t);return t;}ret
 const LOGO_W='hub/braserv.png';
 const ST={RASCUNHO:{l:'Rascunho',bg:'#D4D7E6',dot:'#5F68A3'},EM_REVISAO:{l:'Em revisão',bg:'#D8E4F3',dot:'#3E7AC2'},PENDENTE:{l:'Devolvido',bg:'#FDE7D8',dot:'#F7873B'},VALIDADO:{l:'Validado',bg:'#EEF1D7',dot:'#A8B937'}};
 const ACAO={RASCUNHO:'Rascunho salvo',EM_REVISAO:'Enviado à revisão · assinado pelo autor',PENDENTE:'Devolvido com parecer',VALIDADO:'Validado · assinado pelo aprovador'};
-const SIG={bravaferr:'BF',sonda:'LV',fotografico:'RF',auditoria:'AC',apr:'APR',ambiente:'AI',perigos:'PR',eventos:'INV',criticos:'EC',preop:'IP',seguranca:'IS',extintores:'EX',autonomos:'CA',vcp:'VCP',kitamb:'KA'};
+const SIG={bravaamb:'BA',bravaferr:'BF',sonda:'LV',fotografico:'RF',auditoria:'AC',apr:'APR',ambiente:'AI',perigos:'PR',eventos:'INV',criticos:'EC',preop:'IP',seguranca:'IS',extintores:'EX',autonomos:'CA',vcp:'VCP',kitamb:'KA'};
 const PAPEL={AUTOR:'Autor',REVISOR:'Revisor',AUTOR_REVISOR:'Autor e Revisor',ADMIN:'Admin'};
 const SEV=['I','II','III','IV','V'];
 const TONE={ok:['#EEF1D7','#A8B937'],mid:['#FAEED3','#E8AA21'],high:['#FDE7D8','#F7873B'],crit:['#F7873B','#F7873B'],none:['#fff','#D4D7E6']};
@@ -680,6 +680,7 @@ function calc(mod,d){
   if(mod==='apr'&&d.frequencia&&d.severidade){const c=APR[d.frequencia][SEV.indexOf(d.severidade)];return{classe:c,big:c,label:{T:'Tolerável',M:'Moderado',NT:'Não tolerável'}[c],line:'Frequência '+d.frequencia+' × Severidade '+d.severidade};}
   if(mod==='perigos'&&['a','b','c','d','s'].every(k=>typeof d[k]==='number')){const p=d.a*d.b+d.c+d.d,nr=p*d.s;const c=nr<16?'Aceitável':nr<=34?'Moderado':nr<=60?'Significativo':'Intolerável';return{classe:c,big:'NR '+nr,label:c,line:'P = ('+d.a+'×'+d.b+') + '+d.c+' + '+d.d+' = '+p+' · NR = P × S = '+p+' × '+d.s+' = '+nr};}
   if(mod==='ambiente'&&['fr','ca','bf','po','ic','i','ex','pe'].every(k=>typeof d[k]==='number')){const p=d.fr+d.ca+d.bf+d.po+d.ic,g=d.i+d.ex+d.pe;return{classe:d.classe||'',big:'GS '+p*g,label:d.classe?'Classe F001: '+d.classe:'Confirme a classe na matriz F001',line:'P = FR+CA+BF+PO+IC = '+p+' · G = I+EX+PE = '+g};}
+  if(mod==='bravaamb')return calcBravaAmb(d);
   if(mod==='bravaferr')return calcBrava(d);
   if(ISP(mod))return calcInsp(mod,d);
   if(mod==='seguranca')return calcSeg(d);
@@ -714,6 +715,7 @@ function validar(dr){
   }
   if(ISP(dr.modulo))validarInsp(dr,msgs,keys);
   if(dr.modulo==='bravaferr')validarBrava(dr,msgs,keys);
+  if(dr.modulo==='bravaamb')validarBravaAmb(dr,msgs,keys);
   if(dr.modulo==='seguranca')validarSeg(dr,msgs,keys);
   if(dr.modulo==='kitamb')validarKit(dr,msgs,keys);
   if(dr.modulo==='vcp')validarVcp(dr,msgs,keys);
@@ -773,7 +775,7 @@ function vHome(){
   </main>`;
 }
 /* Painel de indicadores: calculado sobre os registros que o usuário pode ver (mesma regra de acesso da lista). */
-const PN_DOC={bravaferr:'ANX-02-PG-CORP-SMS-064',apr:'PRO_SMS_009 F1',auditoria:'PRO_SMS_004 F1',fotografico:'ID-100',seguranca:'IT_SMS_007',vcp:'PRO_SMS_003',autonomos:'PRO_SMS_023 F1',eventos:'PRO_SMS_016',criticos:'PRO_SMS_017',extintores:'PRO_SMS_008 F1',preop:'ID-209',ambiente:'PRO_SMS_012',perigos:'PRO_SMS_013'};
+const PN_DOC={bravaamb:'02.01.01 Rev. 02',bravaferr:'ANX-02-PG-CORP-SMS-064',apr:'PRO_SMS_009 F1',auditoria:'PRO_SMS_004 F1',fotografico:'ID-100',seguranca:'IT_SMS_007',vcp:'PRO_SMS_003',autonomos:'PRO_SMS_023 F1',eventos:'PRO_SMS_016',criticos:'PRO_SMS_017',extintores:'PRO_SMS_008 F1',preop:'ID-209',ambiente:'PRO_SMS_012',perigos:'PRO_SMS_013'};
 const PN_CORES=['#293684','#3E7AC2','#E8AA21','#F7873B','#A8B937','#5F68A3'];
 const PNF={per:'tudo',unid:'',orig:'',st:''};
 const PN_PER={tudo:'Todo o período',mes:'Mês atual',d30:'30 dias',d90:'90 dias'};
@@ -911,7 +913,7 @@ function vChecklist(ek){
   </div>`;}).join('')}`).join('')}`;
 }
 function vCalc(mod,d){
-  if(!['apr','perigos','ambiente','auditoria','preop'].includes(mod)&&!ISP(mod)&&mod!=='bravaferr'&&mod!=='seguranca'&&mod!=='kitamb'&&mod!=='vcp'&&mod!=='sonda')return '';
+  if(!['apr','perigos','ambiente','auditoria','preop'].includes(mod)&&!ISP(mod)&&mod!=='bravaferr'&&mod!=='bravaamb'&&mod!=='seguranca'&&mod!=='kitamb'&&mod!=='vcp'&&mod!=='sonda')return '';
   const r=calc(mod,d),t=TONE[r?toneOf(r.classe):'none'];
   let mx='';
   if(mod==='apr'){const A=S.cfg.apr;mx=`<div class="mx"><span class="hd"></span>${SEV.map(s=>`<span class="hd">${s}</span>`).join('')}${['A','B','C','D','E'].map(f=>`<span class="hd">${f}</span>${A[f].map((c,j)=>{const sel=d.frequencia===f&&d.severidade===SEV[j];return `<span style="background:${TONE[toneOf(c)][0]};box-shadow:inset 0 0 0 2px ${sel?'#293684':'transparent'};font-weight:${sel?800:500}">${c}</span>`;}).join('')}`).join('')}</div><span class="muted sm">Linhas: frequência · Colunas: severidade</span>`;}
@@ -945,7 +947,7 @@ function vForm(){
     ${fInput('app','matricula','Matrícula',dr.app.matricula,true,ek,'text','numeric')}
     ${dr.modulo==='auditoria'?vDesvios():''}
     <h3 class="sec">${dr.modulo==='preop'?'Identificação do equipamento':dr.modulo==='seguranca'?'Dados gerais · IT_SMS_007':dr.modulo==='kitamb'?'Lacre e responsável · IT_SMS_007 F3':dr.modulo==='vcp'?'Relatório de aplicação de VCP · PRO_SMS_003 F1 Rev. 08':ISP(dr.modulo)?'Dados gerais · '+esc(ISP(dr.modulo).processo):dr.modulo==='fotografico'?'Identificação do serviço · ID-100 Rev. 03':'Formulário oficial'}</h3>
-    ${dr.modulo==='bravaferr'?vBrava(ek):dr.modulo==='sonda'?vSonda():dr.modulo==='vcp'?vVcp(ek):dr.modulo==='kitamb'?vKit(ek):dr.modulo==='seguranca'?vSeg(ek):ISP(dr.modulo)?vInsp(ek):dr.modulo==='preop'?(()=>{const fs=visFields(dr.modulo,dr.dados),i=fs.findIndex(f=>f[0]==='anotacoes');return fs.slice(0,i).map(f=>fField(f,dr.dados[f[0]],ek)).join('')+vChecklist(ek)+'<h3 class="sec">Status do equipamento e assinaturas</h3>'+fs.slice(i).map(f=>fField(f,dr.dados[f[0]],ek)).join('');})():dr.modulo==='apr'?vApr(ek):visFields(dr.modulo,dr.dados).map(f=>fField(f,dr.dados[f[0]],ek)).join('')}
+    ${dr.modulo==='bravaamb'?vBravaAmb(ek):dr.modulo==='bravaferr'?vBrava(ek):dr.modulo==='sonda'?vSonda():dr.modulo==='vcp'?vVcp(ek):dr.modulo==='kitamb'?vKit(ek):dr.modulo==='seguranca'?vSeg(ek):ISP(dr.modulo)?vInsp(ek):dr.modulo==='preop'?(()=>{const fs=visFields(dr.modulo,dr.dados),i=fs.findIndex(f=>f[0]==='anotacoes');return fs.slice(0,i).map(f=>fField(f,dr.dados[f[0]],ek)).join('')+vChecklist(ek)+'<h3 class="sec">Status do equipamento e assinaturas</h3>'+fs.slice(i).map(f=>fField(f,dr.dados[f[0]],ek)).join('');})():dr.modulo==='apr'?vApr(ek):visFields(dr.modulo,dr.dados).map(f=>fField(f,dr.dados[f[0]],ek)).join('')}
     ${foto15(dr)?'':vEvid()}
     <div id="calc">${vCalc(dr.modulo,dr.dados)}</div>
   </main>
@@ -966,6 +968,7 @@ function dataRows(r){
   if(r.modulo==='apr')rowsApr(r,rows);
   if(ISP(r.modulo))rowsInsp(r,rows);
   if(r.modulo==='bravaferr')rowsBrava(r,rows);
+  if(r.modulo==='bravaamb')rowsBravaAmb(r,rows);
   if(r.modulo==='seguranca')rowsSeg(r,rows);
   if(r.modulo==='kitamb')rowsKit(r,rows);
   if(r.modulo==='vcp')rowsVcp(r,rows);
@@ -1754,6 +1757,26 @@ Object.assign(A,{
 ['input','change'].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(!S.draft||!t.dataset||!t.dataset.bk)return;
   const o=t.dataset.bi!=null?S.draft.dados.itens[t.dataset.bi]:S.draft.dados.ferramentas[Number(t.dataset.bf)];if(!o)return;
   o[t.dataset.bk]=t.type==='checkbox'?t.checked:t.value;if(ev==='change'&&(t.type==='checkbox'||t.tagName==='SELECT'))render(true);}));
+
+/* ---------- Projeto BRAVA · LV Meio Ambiente Sondas Onshore (o servidor revalida) ---------- */
+function calcBravaAmb(d){const A=S.cfg.bravaAmb,tot=A.itens.length,v=A.itens.map(([k])=>((d.itens||{})[k]||{}).v).filter(Boolean),c=v.filter(x=>x==='C').length,nc=v.filter(x=>x==='NC').length,na=v.filter(x=>x==='NA').length,pc=c+nc?Math.round(c/(c+nc)*100):null;
+  return{classe:nc?'Significativo':v.length===tot?'Aceitável':'',big:pc==null?'—':pc+'%',label:v.length===tot?'conformidade':'avaliação incompleta',line:v.length+' de '+tot+' itens · '+nc+' NC · '+na+' NA'+(v.length<tot?' · '+(tot-v.length)+' não avaliado(s)':'')};}
+function validarBravaAmb(dr,msgs,keys){const d=dr.dados,A=S.cfg.bravaAmb;let fal=0;
+  A.itens.forEach(([k],i)=>{const x=(d.itens||{})[k]||{};if(!x.v){fal++;keys.push('it:'+k);}else if(x.v==='NC'&&!(String(x.obs||'').trim()&&String(x.acao||'').trim()&&String(x.responsavel||'').trim())){msgs.push('Item '+(i+1)+' (NC): informe observação, ação e responsável.');keys.push('it:'+k);}});
+  if(fal)msgs.push('Responda todos os itens ('+fal+' sem resposta).');}
+function vBravaAmb(ek){const d=S.draft.dados,it=d.itens||(d.itens={}),q=d.qtd||(d.qtd={}),A=S.cfg.bravaAmb;
+  const inp=(k,f,v,ph,tp)=>`<input class="inp" data-ai="${k}" data-ak="${f}" type="${tp||'text'}" value="${esc(v||'')}" placeholder="${ph}" aria-label="${ph}">`;
+  const qf=c=>`<label class="fl"><span class="lbl">${esc(c[1])}${c[3]?' ('+c[3]+')':''}</span><input class="inp" data-aq="${c[0]}" type="${c[2]==='date'?'date':'text'}" ${c[2]==='num'?'inputmode="decimal"':''} value="${esc(q[c[0]]==null?'':String(q[c[0]]))}"></label>`;
+  return visFields('bravaamb',d).map(f=>fField(f,d[f[0]],ek)).join('')+`<div class="note b"><b>${esc(A.codigo)} · ${esc(A.titulo)} · Rev. ${esc(A.revisao)}</b>${esc(A.dica)}</div>`+
+  A.grupos.map(([g,nome])=>`<h3 class="sec">${esc(g)} · ${esc(nome)}</h3><div class="ckc">${A.itens.filter(x=>x[1]===g).map(([k,,t,qs])=>{const x=it[k]||{},n=Number(k.slice(1));return `<div class="ckr ${ek.has('it:'+k)?'err':''}" style="display:flex;flex-direction:column;align-items:stretch;gap:8px"><span class="t">${n}. ${esc(t)}</span><div class="seg" style="align-self:flex-start" role="group" aria-label="Item ${n}">${[['C','C','s'],['NC','NC','n'],['NA','NA','na']].map(([v,l,c])=>`<button type="button" class="${c} ${x.v===v?'on':''}" data-a="ba" data-k="${k}" data-v="${v}" aria-pressed="${x.v===v}">${l}</button>`).join('')}</div>${qs.length?`<div class="col10">${qs.map(qf).join('')}</div>`:''}${x.v==='NC'?`<div class="col10">${inp(k,'obs',x.obs,'Observação *')}${inp(k,'acao',x.acao,'Ação para adequação *')}${inp(k,'responsavel',x.responsavel,'Responsável *')}<label class="fl"><span class="lbl">Prazo</span>${inp(k,'prazo',x.prazo,'Prazo','date')}</label></div>`:x.v?inp(k,'obs',x.obs,'Observação'):''}</div>`;}).join('')}</div>`).join('')+
+  `<div class="note">${A.notas.map(esc).join('<br>')}</div>`;}
+function rowsBravaAmb(r,rows){const d=r.dados,A=S.cfg.bravaAmb||{itens:[]},q=d.qtd||{};
+  A.itens.forEach(([k,,t,qs])=>{const x=(d.itens||{})[k]||{},qt=qs.filter(c=>q[c[0]]!=null&&q[c[0]]!=='').map(c=>c[1]+': '+q[c[0]]+(c[3]?' '+c[3]:'')).join(' · ');
+    rows.push([Number(k.slice(1))+'. '+t,(x.v||'Não avaliado')+(qt?'\n'+qt:'')+(x.obs?'\n'+x.obs:'')+(x.v==='NC'?'\nAção: '+x.acao+' · '+x.responsavel+(x.prazo?' · prazo '+fmt(x.prazo):''):'')]);});}
+Object.assign(A,{ba:d=>{const it=S.draft.dados.itens=S.draft.dados.itens||{},x=it[d.k]=it[d.k]||{v:''};x.v=x.v===d.v?'':d.v;render(true);}});
+['input','change'].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(!S.draft||S.draft.modulo!=='bravaamb'||!t.dataset)return;
+  if(t.dataset.aq){(S.draft.dados.qtd=S.draft.dados.qtd||{})[t.dataset.aq]=t.value;return;}
+  if(t.dataset.ai){const it=S.draft.dados.itens=S.draft.dados.itens||{},x=it[t.dataset.ai]=it[t.dataset.ai]||{v:''};x[t.dataset.ak]=t.value;}}));
 
 const ISP=m=>(S.cfg&&S.cfg.insp||{})[m];
 const LEGC={C:'s',NC:'n',NA:'na'};

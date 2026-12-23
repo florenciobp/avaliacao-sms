@@ -2205,16 +2205,14 @@ function mostrarEntrada(erro) {
     <main class="fatal">
       <span class="muted sm">Gerência de SMS</span>
       <h1 class="h" style="font-size:24px;margin:0">Hub de Acesso SMS</h1>
-      <p style="margin:0">Selecione o sistema que deseja acessar.</p>
-      <nav class="col10" aria-label="Sistemas BRASERV">
-        <a class="btn p" href="?app=avaliacao">Avaliação SMS BP</a>
-        <a class="btn p" href="?app=integra">Operação Integra BP · Sondas</a>
-        <a class="btn" href="?app=painel">Painel de indicadores SMS</a>
-        <a class="btn" href="https://script.google.com/macros/s/AKfycbxbtNSiOquxJpSuxupt5fuJwNfw-Y20ox3lTSeQZTFmUBOomX6ey5yLIfaXb59X-omJ/exec?app=sms" rel="noreferrer">SMS Integra</a>
-        <a class="btn" href="https://script.google.com/macros/s/AKfycbxbtNSiOquxJpSuxupt5fuJwNfw-Y20ox3lTSeQZTFmUBOomX6ey5yLIfaXb59X-omJ/exec?destino=id185" rel="noreferrer" aria-describedby="id185Acesso">Gestão Ambiental ID-185</a>
-        <span class="muted sm" id="id185Acesso">Acesso online com o e-mail e PIN da Plataforma SMS.</span>
-        <a class="btn" href="https://script.google.com/macros/s/AKfycbxbtNSiOquxJpSuxupt5fuJwNfw-Y20ox3lTSeQZTFmUBOomX6ey5yLIfaXb59X-omJ/exec?admin=acessos" rel="noreferrer" aria-describedby="centralAcesso">Central de Acessos</a>
-        <span class="muted sm" id="centralAcesso">Área online para administradores.</span>
+      <p style="margin:0">Entre uma vez com seu e-mail e PIN. Em seguida aparecem os sistemas liberados para você.</p>
+      <nav class="col10" aria-label="Entrada BRASERV">
+        <a class="btn p" style="min-height:48px;display:flex;align-items:center;justify-content:center;text-decoration:none" href="${CENTRAL_URL}" target="_top" rel="noreferrer">Entrar com e-mail e PIN</a>
+        <span class="muted sm">SMS Integra 360, Gestão Ambiental, Avaliação SMS BP, Operação Integra BP, Painel e, para administradores, a Central de Acessos.</span>
+        <h2 class="h" style="font-size:16px;margin:12px 0 0">Sem internet agora?</h2>
+        <span class="muted sm">Abre o app instalado neste aparelho com o acesso já salvo nele.</span>
+        <a class="btn" href="?app=avaliacao">Avaliação SMS BP · sem internet</a>
+        <a class="btn" href="?app=integra">Operação Integra BP · sem internet</a>
         <details><summary>Como instalar os outros sistemas</summary>
           <p><a href="sms-integra-app.html">Como instalar o SMS Integra</a></p>
           <p><a href="gestao-ambiental-app.html">Como instalar a Gestão Ambiental</a></p>

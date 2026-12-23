@@ -639,7 +639,7 @@ const TK=(function(t){try{if(t){localStorage.setItem('avsms_tk',t);return t;}ret
 const LOGO_W='hub/braserv.png';
 const ST={RASCUNHO:{l:'Rascunho',bg:'#D4D7E6',dot:'#5F68A3'},EM_REVISAO:{l:'Em revisão',bg:'#D8E4F3',dot:'#3E7AC2'},PENDENTE:{l:'Devolvido',bg:'#FDE7D8',dot:'#F7873B'},VALIDADO:{l:'Validado',bg:'#EEF1D7',dot:'#A8B937'}};
 const ACAO={RASCUNHO:'Rascunho salvo',EM_REVISAO:'Enviado à revisão · assinado pelo autor',PENDENTE:'Devolvido com parecer',VALIDADO:'Validado · assinado pelo aprovador'};
-const SIG={sonda:'LV',fotografico:'RF',auditoria:'AC',apr:'APR',ambiente:'AI',perigos:'PR',eventos:'INV',criticos:'EC',preop:'IP',seguranca:'IS',extintores:'EX',autonomos:'CA',vcp:'VCP',kitamb:'KA'};
+const SIG={bravaferr:'BF',sonda:'LV',fotografico:'RF',auditoria:'AC',apr:'APR',ambiente:'AI',perigos:'PR',eventos:'INV',criticos:'EC',preop:'IP',seguranca:'IS',extintores:'EX',autonomos:'CA',vcp:'VCP',kitamb:'KA'};
 const PAPEL={AUTOR:'Autor',REVISOR:'Revisor',AUTOR_REVISOR:'Autor e Revisor',ADMIN:'Admin'};
 const SEV=['I','II','III','IV','V'];
 const TONE={ok:['#EEF1D7','#A8B937'],mid:['#FAEED3','#E8AA21'],high:['#FDE7D8','#F7873B'],crit:['#F7873B','#F7873B'],none:['#fff','#D4D7E6']};
@@ -680,6 +680,7 @@ function calc(mod,d){
   if(mod==='apr'&&d.frequencia&&d.severidade){const c=APR[d.frequencia][SEV.indexOf(d.severidade)];return{classe:c,big:c,label:{T:'Tolerável',M:'Moderado',NT:'Não tolerável'}[c],line:'Frequência '+d.frequencia+' × Severidade '+d.severidade};}
   if(mod==='perigos'&&['a','b','c','d','s'].every(k=>typeof d[k]==='number')){const p=d.a*d.b+d.c+d.d,nr=p*d.s;const c=nr<16?'Aceitável':nr<=34?'Moderado':nr<=60?'Significativo':'Intolerável';return{classe:c,big:'NR '+nr,label:c,line:'P = ('+d.a+'×'+d.b+') + '+d.c+' + '+d.d+' = '+p+' · NR = P × S = '+p+' × '+d.s+' = '+nr};}
   if(mod==='ambiente'&&['fr','ca','bf','po','ic','i','ex','pe'].every(k=>typeof d[k]==='number')){const p=d.fr+d.ca+d.bf+d.po+d.ic,g=d.i+d.ex+d.pe;return{classe:d.classe||'',big:'GS '+p*g,label:d.classe?'Classe F001: '+d.classe:'Confirme a classe na matriz F001',line:'P = FR+CA+BF+PO+IC = '+p+' · G = I+EX+PE = '+g};}
+  if(mod==='bravaferr')return calcBrava(d);
   if(ISP(mod))return calcInsp(mod,d);
   if(mod==='seguranca')return calcSeg(d);
   if(mod==='kitamb')return calcKit(d);
@@ -712,6 +713,7 @@ function validar(dr){
     if(String(d.statusEquip).indexOf('Rejeitado')===0&&(!d.medidasPor||!d.integridade)){msgs.push('Equipamento rejeitado: informe quem executa as medidas e o técnico de integridade.');keys.push('medidasPor','integridade');}
   }
   if(ISP(dr.modulo))validarInsp(dr,msgs,keys);
+  if(dr.modulo==='bravaferr')validarBrava(dr,msgs,keys);
   if(dr.modulo==='seguranca')validarSeg(dr,msgs,keys);
   if(dr.modulo==='kitamb')validarKit(dr,msgs,keys);
   if(dr.modulo==='vcp')validarVcp(dr,msgs,keys);
@@ -771,7 +773,7 @@ function vHome(){
   </main>`;
 }
 /* Painel de indicadores: calculado sobre os registros que o usuário pode ver (mesma regra de acesso da lista). */
-const PN_DOC={apr:'PRO_SMS_009 F1',auditoria:'PRO_SMS_004 F1',fotografico:'ID-100',seguranca:'IT_SMS_007',vcp:'PRO_SMS_003',autonomos:'PRO_SMS_023 F1',eventos:'PRO_SMS_016',criticos:'PRO_SMS_017',extintores:'PRO_SMS_008 F1',preop:'ID-209',ambiente:'PRO_SMS_012',perigos:'PRO_SMS_013'};
+const PN_DOC={bravaferr:'ANX-02-PG-CORP-SMS-064',apr:'PRO_SMS_009 F1',auditoria:'PRO_SMS_004 F1',fotografico:'ID-100',seguranca:'IT_SMS_007',vcp:'PRO_SMS_003',autonomos:'PRO_SMS_023 F1',eventos:'PRO_SMS_016',criticos:'PRO_SMS_017',extintores:'PRO_SMS_008 F1',preop:'ID-209',ambiente:'PRO_SMS_012',perigos:'PRO_SMS_013'};
 const PN_CORES=['#293684','#3E7AC2','#E8AA21','#F7873B','#A8B937','#5F68A3'];
 const PNF={per:'tudo',unid:'',orig:'',st:''};
 const PN_PER={tudo:'Todo o período',mes:'Mês atual',d30:'30 dias',d90:'90 dias'};
@@ -909,7 +911,7 @@ function vChecklist(ek){
   </div>`;}).join('')}`).join('')}`;
 }
 function vCalc(mod,d){
-  if(!['apr','perigos','ambiente','auditoria','preop'].includes(mod)&&!ISP(mod)&&mod!=='seguranca'&&mod!=='kitamb'&&mod!=='vcp'&&mod!=='sonda')return '';
+  if(!['apr','perigos','ambiente','auditoria','preop'].includes(mod)&&!ISP(mod)&&mod!=='bravaferr'&&mod!=='seguranca'&&mod!=='kitamb'&&mod!=='vcp'&&mod!=='sonda')return '';
   const r=calc(mod,d),t=TONE[r?toneOf(r.classe):'none'];
   let mx='';
   if(mod==='apr'){const A=S.cfg.apr;mx=`<div class="mx"><span class="hd"></span>${SEV.map(s=>`<span class="hd">${s}</span>`).join('')}${['A','B','C','D','E'].map(f=>`<span class="hd">${f}</span>${A[f].map((c,j)=>{const sel=d.frequencia===f&&d.severidade===SEV[j];return `<span style="background:${TONE[toneOf(c)][0]};box-shadow:inset 0 0 0 2px ${sel?'#293684':'transparent'};font-weight:${sel?800:500}">${c}</span>`;}).join('')}`).join('')}</div><span class="muted sm">Linhas: frequência · Colunas: severidade</span>`;}
@@ -943,7 +945,7 @@ function vForm(){
     ${fInput('app','matricula','Matrícula',dr.app.matricula,true,ek,'text','numeric')}
     ${dr.modulo==='auditoria'?vDesvios():''}
     <h3 class="sec">${dr.modulo==='preop'?'Identificação do equipamento':dr.modulo==='seguranca'?'Dados gerais · IT_SMS_007':dr.modulo==='kitamb'?'Lacre e responsável · IT_SMS_007 F3':dr.modulo==='vcp'?'Relatório de aplicação de VCP · PRO_SMS_003 F1 Rev. 08':ISP(dr.modulo)?'Dados gerais · '+esc(ISP(dr.modulo).processo):dr.modulo==='fotografico'?'Identificação do serviço · ID-100 Rev. 03':'Formulário oficial'}</h3>
-    ${dr.modulo==='sonda'?vSonda():dr.modulo==='vcp'?vVcp(ek):dr.modulo==='kitamb'?vKit(ek):dr.modulo==='seguranca'?vSeg(ek):ISP(dr.modulo)?vInsp(ek):dr.modulo==='preop'?(()=>{const fs=visFields(dr.modulo,dr.dados),i=fs.findIndex(f=>f[0]==='anotacoes');return fs.slice(0,i).map(f=>fField(f,dr.dados[f[0]],ek)).join('')+vChecklist(ek)+'<h3 class="sec">Status do equipamento e assinaturas</h3>'+fs.slice(i).map(f=>fField(f,dr.dados[f[0]],ek)).join('');})():dr.modulo==='apr'?vApr(ek):visFields(dr.modulo,dr.dados).map(f=>fField(f,dr.dados[f[0]],ek)).join('')}
+    ${dr.modulo==='bravaferr'?vBrava(ek):dr.modulo==='sonda'?vSonda():dr.modulo==='vcp'?vVcp(ek):dr.modulo==='kitamb'?vKit(ek):dr.modulo==='seguranca'?vSeg(ek):ISP(dr.modulo)?vInsp(ek):dr.modulo==='preop'?(()=>{const fs=visFields(dr.modulo,dr.dados),i=fs.findIndex(f=>f[0]==='anotacoes');return fs.slice(0,i).map(f=>fField(f,dr.dados[f[0]],ek)).join('')+vChecklist(ek)+'<h3 class="sec">Status do equipamento e assinaturas</h3>'+fs.slice(i).map(f=>fField(f,dr.dados[f[0]],ek)).join('');})():dr.modulo==='apr'?vApr(ek):visFields(dr.modulo,dr.dados).map(f=>fField(f,dr.dados[f[0]],ek)).join('')}
     ${foto15(dr)?'':vEvid()}
     <div id="calc">${vCalc(dr.modulo,dr.dados)}</div>
   </main>
@@ -963,6 +965,7 @@ function dataRows(r){
     nao.forEach(n=>rows.push(['Não conforme · '+n,(nm[n]||'')+'\n'+(ob[n]||'—')]));}
   if(r.modulo==='apr')rowsApr(r,rows);
   if(ISP(r.modulo))rowsInsp(r,rows);
+  if(r.modulo==='bravaferr')rowsBrava(r,rows);
   if(r.modulo==='seguranca')rowsSeg(r,rows);
   if(r.modulo==='kitamb')rowsKit(r,rows);
   if(r.modulo==='vcp')rowsVcp(r,rows);
@@ -1714,6 +1717,44 @@ document.addEventListener('change',e=>{const t=e.target;if(!S.draft||S.draft.mod
   else if(t.dataset.a2==='vcpApr'){d.aprBase=t.value;render(true);}
 });
 /* ---------- Inspeções de emergência: PRO_SMS_008 F1 (extintores/UCI) e PRO_SMS_023 F1 (conjuntos autônomos) ---------- */
+/* ---------- Projeto BRAVA · ferramentas manuais (o servidor revalida) ---------- */
+const BV_CORES=['VERMELHO','AZUL','AMARELO','VERDE'];
+const bvCor=dt=>{const m=Number(String(dt||'').slice(5,7));return m>=1&&m<=12?BV_CORES[(m-1)%4]:'';};
+const bvFora=f=>f.insegura===true&&!(f.reinspecaoData&&f.reinspecaoResp&&f.reinspecaoOk===true);
+function calcBrava(d){const v=Object.values(d.itens||{}).map(x=>x&&x.v).filter(Boolean),s=v.filter(x=>x==='SIM').length,n=v.filter(x=>x==='NAO').length,tot=S.cfg.brava.itens.length,r=(d.ferramentas||[]).filter(bvFora).length;
+  const pc=s+n?Math.round(s/(s+n)*100):null;
+  return{classe:n||r?'Significativo':v.length===tot?'Aceitável':'',big:pc==null?'—':pc+'%',label:v.length===tot?'conformidade':'avaliação incompleta',line:v.length+' de '+tot+' itens · '+n+' NÃO · '+r+' retirada(s) de uso'};}
+function validarBrava(dr,msgs,keys){const d=dr.dados;
+  S.cfg.brava.itens.forEach(([k],i)=>{const x=(d.itens||{})[k]||{};if(!x.v){keys.push('it:'+k);}else if(x.v==='NAO'&&!(String(x.obs||'').trim()&&String(x.acao||'').trim()&&String(x.responsavel||'').trim())){msgs.push('Item '+(i+1)+': informe observação, ação e responsável.');keys.push('it:'+k);}});
+  const fal=S.cfg.brava.itens.filter(([k])=>!((d.itens||{})[k]||{}).v).length;if(fal)msgs.push('Responda todos os itens ('+fal+' sem resposta).');
+  (d.ferramentas||[]).forEach((f,i)=>{if(!String(f.identificacao||'').trim())msgs.push('Ferramenta '+(i+1)+': identifique a ferramenta.');if(f.insegura&&!(f.condicao&&f.responsavel&&f.acao&&f.retiradaData))msgs.push('Ferramenta '+(i+1)+': informe condição, responsável, ação e data de retirada.');});}
+function vBrava(ek){const d=S.draft.dados,it=d.itens||(d.itens={}),ls=d.ferramentas||(d.ferramentas=[]),F=S.cfg.brava,cor=bvCor(S.draft.data);
+  const inp=(a,k,v,ph,tp)=>`<input class="inp" ${a} data-bk="${k}" type="${tp||'text'}" value="${esc(v||'')}" placeholder="${ph}" aria-label="${ph}">`;
+  return visFields('bravaferr',d).map(f=>fField(f,d[f[0]],ek)).join('')+
+  `<h3 class="sec">Itens de verificação · ${esc(F.codigo)}</h3><div class="ckc">${F.itens.map(([k,t],i)=>{const x=it[k]||{};return `<div class="ckr ${ek.has('it:'+k)?'err':''}" style="display:flex;flex-direction:column;align-items:stretch;gap:8px"><span class="t">${i+1}. ${esc(t)}</span><div class="seg" style="align-self:flex-start" role="group" aria-label="Item ${i+1}">${[['SIM','SIM','s'],['NAO','NÃO','n'],['NA','NA','na']].map(([v,l,c])=>`<button type="button" class="${c} ${x.v===v?'on':''}" data-a="bv" data-k="${k}" data-v="${v}" aria-pressed="${x.v===v}">${l}</button>`).join('')}</div>${x.v==='NAO'?`<div class="col10" style="width:100%">${inp(`data-bi="${k}"`,'obs',x.obs,'Observação *')}${inp(`data-bi="${k}"`,'acao',x.acao,'Ação para adequação *')}${inp(`data-bi="${k}"`,'responsavel',x.responsavel,'Responsável *')}</div>`:''}</div>`;}).join('')}</div>
+  <h3 class="sec">Ferramentas</h3><div class="note b"><b>Cor do mês: ${cor||'informe a data'}</b>A cor correta não comprova a integridade. ${esc(F.orientacao)}</div>
+  ${ls.map((f,i)=>{const a=`data-bf="${i}"`;return `<div class="ckc ${bvFora(f)?'irr':''}"><div class="row sb"><b>Ferramenta ${i+1}${bvFora(f)?' · RETIRADA DE USO':''}</b><button type="button" class="lnk" data-a="bfr" data-i="${i}">Remover</button></div>
+    ${inp(a,'identificacao',f.identificacao,'Identificação *')}${inp(a,'patrimonio',f.patrimonio,'Patrimônio')}
+    <select class="inp" ${a} data-bk="cor" aria-label="Cor encontrada"><option value="">Cor encontrada</option>${BV_CORES.map(c=>`<option ${f.cor===c?'selected':''}>${c}</option>`).join('')}</select>
+    ${f.cor&&cor&&f.cor!==cor?`<span class="tg2 y">Cor diverge do mês: avaliar</span>`:''}
+    ${inp(a,'condicao',f.condicao,'Condição encontrada')}${inp(a,'responsavel',f.responsavel,'Responsável')}${inp(a,'acao',f.acao,'Plano de ação')}
+    <label class="row"><input type="checkbox" ${a} data-bk="insegura" ${f.insegura?'checked':''}> Insegura · retirar de uso</label>
+    ${f.insegura?`<label class="fl"><span class="lbl">Data da retirada *</span>${inp(a,'retiradaData',f.retiradaData,'Data da retirada','date')}</label>
+    <label class="fl"><span class="lbl">Data da nova inspeção</span>${inp(a,'reinspecaoData',f.reinspecaoData,'Data da nova inspeção','date')}</label>${inp(a,'reinspecaoResp',f.reinspecaoResp,'Quem fez a nova inspeção')}
+    <label class="row"><input type="checkbox" ${a} data-bk="reinspecaoOk" ${f.reinspecaoOk?'checked':''}> Aprovada na nova inspeção</label>`:''}</div>`;}).join('')}
+  <button type="button" class="dash" data-a="bfa">+ Adicionar ferramenta</button>`;}
+function rowsBrava(r,rows){const d=r.dados,F=(S.cfg.brava||{itens:[]});
+  F.itens.forEach(([k,t],i)=>{const x=(d.itens||{})[k]||{};rows.push([(i+1)+'. '+t,(x.v==='NAO'?'NÃO':x.v||'Não avaliado')+(x.v==='NAO'?'\n'+x.obs+'\nAção: '+x.acao+' · '+x.responsavel:'')]);});
+  (d.ferramentas||[]).forEach(f=>rows.push(['Ferramenta · '+f.identificacao,(bvFora(f)?'RETIRADA DE USO':'Sem retirada ativa')+(f.condicao?'\n'+f.condicao:'')]));}
+Object.assign(A,{
+  bv:d=>{const it=S.draft.dados.itens=S.draft.dados.itens||{},x=it[d.k]=it[d.k]||{v:''};x.v=x.v===d.v?'':d.v;render(true);},
+  bfa:()=>{(S.draft.dados.ferramentas=S.draft.dados.ferramentas||[]).push({identificacao:'',insegura:false});render(true);},
+  bfr:d=>{if(!confirm('Remover esta ferramenta da ficha?'))return;S.draft.dados.ferramentas.splice(Number(d.i),1);render(true);}
+});
+['input','change'].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(!S.draft||!t.dataset||!t.dataset.bk)return;
+  const o=t.dataset.bi!=null?S.draft.dados.itens[t.dataset.bi]:S.draft.dados.ferramentas[Number(t.dataset.bf)];if(!o)return;
+  o[t.dataset.bk]=t.type==='checkbox'?t.checked:t.value;if(ev==='change'&&(t.type==='checkbox'||t.tagName==='SELECT'))render(true);}));
+
 const ISP=m=>(S.cfg&&S.cfg.insp||{})[m];
 const LEGC={C:'s',NC:'n',NA:'na'};
 function mesN(v){v=String(v||'').trim();const m=v.match(/^(\d{1,2})\/(\d{4})$/);return m?m[2]+'-'+m[1].padStart(2,'0'):v;}

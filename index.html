@@ -753,7 +753,7 @@ function vHome(){
   const queue=S.lista.filter(r=>r.status==='EM_REVISAO'&&r.criadoPor!==c.email).length;
   const cnt=k=>S.lista.filter(r=>k==='Todos'||r.status===k).length;
   return `<header class="hdr"><div class="b1"></div><div class="b2"></div>
-    <div class="rel row sb"><img class="logo" src="${LOGO_W}" alt="Braserv"><div class="row">${c.papel==='ADMIN'?'<button class="pill" data-a="admin">Usuários</button>':''}<button class="pill" data-a="reload" aria-label="Atualizar lista" style="width:44px;padding:0;font-size:20px">↻</button></div></div>
+    <div class="rel row sb"><img class="logo" src="${LOGO_W}" alt="Braserv"><div class="row"><a class="pill" href="${CENTRAL_URL}" target="_top" rel="noreferrer" aria-label="Voltar ao Hub de Acesso SMS" title="Voltar ao Hub de Acesso SMS" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg>Hub</a>${c.papel==='ADMIN'?'<button class="pill" data-a="admin">Usuários</button>':''}<button class="pill" data-a="reload" aria-label="Atualizar lista" style="width:44px;padding:0;font-size:20px">↻</button></div></div>
     <div class="rel" style="margin-top:22px"><div class="eyebrow">${INTEGRA?'Operação Integra BP':'Avaliação SMS BP'}</div><h1 class="hello">Olá, ${esc(first.charAt(0).toUpperCase()+first.slice(1))}</h1>
     <div class="hsub">${PAPEL[c.papel]} · Regional ${esc(c.regionais.includes('*')?'todas':c.regionais.join(', '))}</div></div></header>
   <main>${OFF.controlesHtml()}${OFF.homeHtml()}

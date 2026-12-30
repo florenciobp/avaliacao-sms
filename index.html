@@ -869,12 +869,15 @@ function v15(){
   <span class="muted sm">As fotos vão para a pasta restrita do Drive. Toque numa foto para removê-la.</span>${vNotaFotos()}</div>`;
 }
 /* Inspeção de meio ambiente: cada foto pode ser ligada a um item I/AP ou à avaliação preliminar (prefixo na legenda do ID-100). */
-function fotoRefs(){const dr=S.draft;if(!dr||dr.modulo!=='seguranca'||segF(dr.dados)!=='MA')return null;const sp=segSp(dr.dados),it=dr.dados.itens||{};
+function fotoRefs(){const dr=S.draft;if(dr&&dr.modulo==='bravaferr'&&S.cfg.brava){const d=dr.dados||{},it=d.itens||{},l=[['','Geral (sem vínculo)']];
+  S.cfg.brava.itens.forEach(([k,t],i)=>{if((it[k]||{}).v==='NAO')l.push(['[Item '+(i+1)+'] ','Item '+(i+1)+' (NÃO) · '+t.slice(0,50)]);});
+  (d.ferramentas||[]).forEach((f,i)=>{if(f.identificacao)l.push(['[Ferramenta '+(i+1)+'] ','Ferramenta '+(i+1)+' · '+String(f.identificacao).slice(0,50)+(f.insegura?' (insegura)':'')]);});return l;}
+  if(!dr||dr.modulo!=='seguranca'||segF(dr.dados)!=='MA')return null;const sp=segSp(dr.dados),it=dr.dados.itens||{};
   const l=[['','Geral (sem vínculo)'],['[Avaliação preliminar] ','Avaliação preliminar']];segIds(sp).filter(k=>it[k]&&segRuim(it[k].v)).forEach(k=>{const q=segItem(sp,k),n=(q.t.match(/^(\d+)/)||[])[1]||k;l.push(['[Item '+n+'] ','Item '+n+' ('+it[k].v+') · '+q.t.replace(/^\d+\s*·\s*/,'').slice(0,50)]);});return l;}
-function fotoRefSel(f,i){const R=fotoRefs();if(!R)return '';const m=String(f.item||'').match(/^\[(?:Item \d+|Avaliação preliminar)\] /),cur=m?m[0]:'';
+function fotoRefSel(f,i){const R=fotoRefs();if(!R)return '';const m=String(f.item||'').match(/^\[(?:Item \d+|Ferramenta \d+|Avaliação preliminar)\] /),cur=m?m[0]:'';
   return `<select class="inp" data-fr="${i}" aria-label="Vincular foto" style="min-height:40px;font-size:13px">${R.map(([v,l])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`).join('')}</select>`;}
 document.addEventListener('change',e=>{const t=e.target;if(!S.draft||!t.dataset||t.dataset.fr==null)return;const f=S.draft.app.fotos[Number(t.dataset.fr)];if(!f)return;
-  f.item=(t.value+String(f.item||'').replace(/^\[(?:Item \d+|Avaliação preliminar)\] /,'')).slice(0,160);render(true);});
+  f.item=(t.value+String(f.item||'').replace(/^\[(?:Item \d+|Ferramenta \d+|Avaliação preliminar)\] /,'')).slice(0,160);render(true);});
 function vEvid(){
   const fs=S.draft.app.fotos;
   return `<h3 class="sec">Registro fotográfico · ID-100 Rev. 03</h3><span class="muted sm">Cada foto vira um item numerado do ID-100 (data do registro, responsável e base/locação vêm da ficha). Descreva o que a foto mostra.${S.draft.modulo==='fotografico'?' As fotos saem em pares lado a lado, na ordem lançada: para antes e depois, fotografe o antes e em seguida o depois.':''}</span>${vNotaFotos()}<div class="grid2">${fs.map((f,i)=>`<div class="phw"><div class="ph" style="${f.src?`background-image:url('${f.src}')`:''}"><button class="x" data-a="rmfoto" data-i="${i}" aria-label="Remover foto">×</button></div><b>ITEM ${String(i+1).padStart(2,'0')}</b>${fotoRefSel(f,i)}<input class="inp cap" data-fi="${i}" maxlength="160" placeholder="O que a foto mostra" value="${esc(f.item||'')}"></div>`).join('')}<div style="display:flex;flex-direction:column;gap:8px;aspect-ratio:1"><button class="add" style="aspect-ratio:auto;flex:1" data-a="addfoto"><span>📷</span>Tirar foto</button><button class="add" style="aspect-ratio:auto;min-height:48px;flex-direction:row;font-size:13px" data-a="addgal">+ Da galeria</button></div></div>`;

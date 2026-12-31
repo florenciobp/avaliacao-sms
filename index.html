@@ -287,7 +287,7 @@ body.avb-on main{padding-bottom:92px}
 const OFF = (function () {
   const API = 'https://script.google.com/macros/s/AKfycbxANod5YZVU2h4Pa7S1FS-cB_dp1q8JVUZORcdz4BGxgUo7K6ObaG55AMXSrQZkepuT/exec';
   const LEITURA = ['appIniciar', 'appListar', 'appAbrir', 'appMidia', 'appAprBase', 'appInspUltima', 'appKitUltimo', 'appRevisoresListar',
-    'appAdminListar', 'appEmailsListar', 'appAdminVersao', 'appListarValidacoesFotos', 'appVerValidacaoFotos', 'appSondasListar'];
+    'appAdminListar', 'appEmailsListar', 'appAdminVersao', 'appListarValidacoesFotos', 'appVerValidacaoFotos', 'appSondasListar', 'appTempListar'];
   const SO_ONLINE = 'Sem internet: esta ação precisa de conexão. O que você preencher pode ser guardado e enviado depois.';
   let dbp = null, syncing = false, ultimoErro = '';
   const st = { pend: [], online: navigator.onLine, enviando: false, atual: null, servidor: null, confirmadoEm: null, envioSemConfirmacao: false };
@@ -635,7 +635,7 @@ const PAINEL_INI=/(?:^|[?&])app=painel(?:&|$)/.test(location.search);
 const INTEGRA=/(?:^|[?&])app=integra(?:&|$)/.test(location.search),INT_MOD=['sonda','apr'];
 function integraVisao(){if(DDS_INI){if(S.cfg&&S.cfg.modulos)for(const k in S.cfg.modulos)if(k!=='dds')S.cfg.modulos[k].oculto=true;S.lista=(S.lista||[]).filter(r=>r.modulo==='dds');}if(!INTEGRA)return;if(S.cfg&&S.cfg.modulos)for(const k in S.cfg.modulos)if(!INT_MOD.includes(k))S.cfg.modulos[k].oculto=true;S.lista=(S.lista||[]).filter(r=>INT_MOD.includes(r.modulo));}
 const TK_URL=(function(){var m=(location.hash+'&'+location.search).match(/[#?&]u=([\w-]{4,64})/);if(m){try{history.replaceState(null,'',location.pathname);}catch(_){}}return m?m[1]:'';})();
-const TK=(function(t){try{if(t){localStorage.setItem('avsms_tk',t);return t;}return localStorage.getItem('avsms_tk')||'';}catch(_){return t||'';}})(TK_URL);
+let TK=(function(t){try{if(t){localStorage.setItem('avsms_tk',t);return t;}return localStorage.getItem('avsms_tk')||'';}catch(_){return t||'';}})(TK_URL);
 const LOGO_W='hub/braserv.png';
 const ST={RASCUNHO:{l:'Rascunho',bg:'#D4D7E6',dot:'#5F68A3'},EM_REVISAO:{l:'Em revisão',bg:'#D8E4F3',dot:'#3E7AC2'},PENDENTE:{l:'Devolvido',bg:'#FDE7D8',dot:'#F7873B'},VALIDADO:{l:'Validado',bg:'#EEF1D7',dot:'#A8B937'}};
 const ACAO={RASCUNHO:'Rascunho salvo',EM_REVISAO:'Enviado à revisão · assinado pelo autor',PENDENTE:'Devolvido com parecer',VALIDADO:'Validado · assinado pelo aprovador'};
@@ -759,7 +759,7 @@ function vHome(){
   return `<header class="hdr"><div class="b1"></div><div class="b2"></div>
     <div class="rel row sb"><img class="logo" src="${LOGO_W}" alt="Braserv"><div class="row"><a class="pill" href="${CENTRAL_URL}" target="_top" rel="noreferrer" aria-label="Voltar ao Hub de Acesso SMS" title="Voltar ao Hub de Acesso SMS" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg>Hub</a>${c.papel==='ADMIN'?'<button class="pill" data-a="admin">Usuários</button>':''}<button class="pill" data-a="reload" aria-label="Atualizar lista" style="width:44px;padding:0;font-size:20px">↻</button></div></div>
     <div class="rel" style="margin-top:22px"><div class="eyebrow">${INTEGRA?'Operação Integra BP':DDS_INI?'DDSMS · Diálogo Diário de Segurança':'Avaliação SMS BP'}</div><h1 class="hello">Olá, ${esc(first.charAt(0).toUpperCase()+first.slice(1))}</h1>
-    <div class="hsub">${PAPEL[c.papel]} · Regional ${esc(c.regionais.includes('*')?'todas':c.regionais.join(', '))}</div></div></header>
+    <div class="hsub">${c.temp?'Acesso temporário · '+esc(c.temp.sonda)+' · até '+esc(fmtD(String(c.temp.expiraEm).slice(0,10))):PAPEL[c.papel]+' · Regional '+esc(c.regionais.includes('*')?'todas':c.regionais.join(', '))}</div></div></header>
   <main>${OFF.controlesHtml()}${OFF.homeHtml()}
     <div id="avManualSlot"></div>
     ${vPinHome()}
@@ -1074,6 +1074,7 @@ function vAdmin(){
     ${vRevisoresAdmin(l)}
     ${vEmailsAdmin()}
     ${vLinksAdmin()}
+    ${vTempAdmin()}
     <div class="note b">Cada pessoa entra pelo próprio link. Ele vale como senha: envie só para a pessoa. Para cortar um acesso, desative o usuário ou gere um novo link.</div>
     ${l.length?l.map((u,i)=>`<div class="box" style="${u.ativo?'':'opacity:.55'}">
       <div class="row sb" style="align-items:flex-start"><div class="grow col10" style="gap:3px"><b style="font-size:15px">${esc(u.nome||u.email)}</b><span class="muted sm ell">${esc(u.email)}</span>
@@ -1126,6 +1127,7 @@ function renderSheet(){
   const c=S.cfg;
   if(s.t==='ddsTemas'){el.innerHTML=ddsTemasSheet();return;}
   if(s.t==='mp'){el.innerHTML=mpForm(s.s);return;}
+  if(s.t==='tmp'){el.innerHTML=tmpForm();return;}
   if(s.t==='sign'){
     el.innerHTML=`<div class="ov"><div class="sheet"><span class="grab"></span>
       <div class="col10" style="gap:4px"><span class="h" style="font-size:20px;font-weight:700">${s.para==='aprov'?'Validar e assinar':'Assinar e enviar'}</span><span class="muted" style="font-size:13px">${s.para==='aprov'?'Aprovador/gestor':'Autor/auditor'} · conta ${esc(c.email)}</span></div>
@@ -1228,7 +1230,7 @@ async function fotosEscolhidas(e){
 $('#fileIn').addEventListener('change',fotosEscolhidas);$('#camIn').addEventListener('change',fotosEscolhidas);
 
 /* ---------- ações ---------- */
-function novoRascunho(m){const c=S.cfg;return{id:'',versao:0,modulo:m,regional:c.regionais.includes('*')?'':c.regionais[0],unidade:'',data:hoje(),titulo:'',
+function novoRascunho(m){const c=S.cfg;return{id:'',versao:0,modulo:m,regional:c.regionais.includes('*')?'':c.regionais[0],unidade:c.temp?c.temp.sonda:'',data:hoje(),titulo:'',
   dados:m==='sonda'?{form:'',resp:{},equipe:[],apt:{regras:[],ops:[],registros:[],verif:[]}}:m==='vcp'?{proc:{codigo:'',titulo:''},aprBase:'',funcaoVer:'',modo:'Campo',q:{},qObs:{},melhorias:'',execs:[vcpNovoExec()],desvios:[],propostas:[],req:[],contratante:false,tlt:{ativo:false,responsavel:'',data:'',pontos:[],participantes:[]}}:m==='auditoria'?{equipe:c.email,desvios:[],diaSeguinte:false,condicaoCritica:false}:m==='kitamb'?{inspetor:c.nome,lacre:'',kit:{},kitOutros:[]}:m==='seguranca'?{formulario:'',itens:{},obsSec:{},inspetor:c.nome}:ISP(m)?{itens:{},linhas:[],inspetor:c.nome}:m==='preop'?{equipamento:'Equipamento sobre rodas',tag:'UC-01',itens:{},obsItens:{},nivelAnterior:false,operador:c.nome,dataOperador:hoje()}:{},app:{nome:c.nome,matricula:c.matricula,fotos:[]}};}
 function payload(enviar){const d=S.draft;return{id:d.id,versao:d.versao,modulo:d.modulo,regional:d.regional,unidade:d.unidade,data:d.data,titulo:d.titulo,dados:d.dados,
   app:{nome:d.app.nome,matricula:d.app.matricula,fotos:d.app.fotos.map(f=>({id:f.id,mini:f.mini,item:f.item||''}))},enviar};}
@@ -1246,7 +1248,7 @@ function usrRegionais(){
   return [...new Set([...marcadas,...outras])].join(', ');
 }
 const usrLer=()=>{const s=S.sheet;Object.assign(s.u,{email:$('#uEmail').value.trim(),nome:$('#uNome').value.trim(),matricula:$('#uMat').value.replace(/\D/g,''),regionais:usrRegionais(),treinadoEm:$('#uTre').value,permissaoFotos:$('#uFoto').value,validadorFotos:$('#uValidador').value,emailCorp:($('#uCorp')?$('#uCorp').value.trim().toLowerCase():'')});};
-async function abrirAdmin(){try{S.adm=await call('Carregando usuários…','appAdminListar');}catch(e){toast(e.message);return;}S.screen='admin';render();run('appRevisoresListar').then(v=>{S.revs=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appEmailsListar').then(v=>{S.mails=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appAdminVersao').then(v=>{S.ver=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appAdminLinksCfg').then(v=>{S.lnk=v;if(S.screen==='admin')render(true);}).catch(()=>{});}
+async function abrirAdmin(){try{S.adm=await call('Carregando usuários…','appAdminListar');}catch(e){toast(e.message);return;}S.screen='admin';render();run('appTempListar').then(v=>{S.temps=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appRevisoresListar').then(v=>{S.revs=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appEmailsListar').then(v=>{S.mails=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appAdminVersao').then(v=>{S.ver=v;if(S.screen==='admin')render(true);}).catch(()=>{});run('appAdminLinksCfg').then(v=>{S.lnk=v;if(S.screen==='admin')render(true);}).catch(()=>{});}
 function copiar(t){const done=()=>toast('Link copiado.');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(()=>prompt('Copie o link:',t));}else prompt('Copie o link:',t);}
 const A={
   modelosSms:()=>window.AVSMS_MODELOS.open({nome:S.cfg.nome||'',email:S.cfg.email||'',unidade:S.draft?.unidade||''}),
@@ -1942,6 +1944,31 @@ Object.assign(A,{
   mpDds:d=>{if(!S.cfg.modulos.dds)return;S.draft=novoRascunho('dds');S.draft.unidade=d.s;if(S.cfg.regionais.includes(d.r)||S.cfg.regionais.includes('*'))S.draft.regional=d.r;S.errs=[];S.errKeys=[];S.screen='form';render();}
 });
 
+/* ---------- Acessos temporários (administrador): sonda + formulários, 30 dias, 1 renovação; código e senha só no e-mail do administrador ---------- */
+const TMP_ST={ATIVO:['Ativo','#A8B937'],VENCIDO:['Vencido','#F7873B'],REVOGADO:['Revogado','#8A8FA8']};
+function vTempAdmin(){const T=S.temps;if(!T)return '';
+  return `<div class="box"><div class="row sb"><b class="h" style="font-size:16px">Acessos temporários · sondas e serviços</b><button class="lnk" data-a="tmpNovo">+ Criar</button></div>
+  <span class="muted sm">Vale ${T.dias} dias e pode ser renovado ${T.renovMax===1?'uma vez':T.renovMax+' vezes'} por mais ${T.dias}. O link e a senha chegam só no seu e-mail corporativo; repasse à equipe. A pessoa entra como autor, só na sonda e nos formulários escolhidos.</span>
+  ${T.lista.length?T.lista.map(t=>{const st=TMP_ST[t.status]||[t.status,'#8A8FA8'];return `<div class="box" style="margin-top:8px"><div class="row sb"><b>${esc(t.sonda)} · ${esc(t.regional)}</b><span class="badge" style="background:${st[1]};color:#fff">${esc(st[0])}</span></div>
+    ${t.descricao?`<span class="muted sm">${esc(t.descricao)}</span>`:''}<span class="muted sm">${esc(t.modulos.join(' · '))}</span>
+    <span class="muted sm">Criado ${esc(fmtD(String(t.criadoEm).slice(0,10)))} · vence ${esc(fmtD(String(t.expiraEm).slice(0,10)))} · renovações ${t.renovacoes}/${T.renovMax}</span>
+    ${t.status!=='REVOGADO'?`<div class="row" style="gap:8px;margin-top:6px">${t.renovacoes<T.renovMax?`<button class="pill" data-a="tmpRenovar" data-id="${esc(t.id)}">Renovar +${T.dias} dias</button>`:''}<button class="pill" data-a="tmpRevogar" data-id="${esc(t.id)}" style="color:#A61B1B">Revogar</button></div>`:''}</div>`;}).join(''):'<div class="empty">Nenhum acesso temporário.</div>'}</div>`;}
+function tmpForm(){const T=S.temps;return `<div class="ov"><div class="sheet"><span class="grab"></span><div class="row sb"><span class="h" style="font-size:20px;font-weight:700">Novo acesso temporário</span><button class="lnk" data-a="tmpFechar">Fechar</button></div>
+  <label class="lbl">Sonda / unidade *</label><input class="inp" id="tmpS" maxlength="60" placeholder="Ex.: SPT 145">
+  <label class="lbl">Regional *</label><select class="inp" id="tmpR">${T.regionais.map(r=>`<option>${esc(r)}</option>`).join('')}</select>
+  <label class="lbl">Descrição (equipe, serviço, contratada)</label><input class="inp" id="tmpD" maxlength="160">
+  <label class="lbl">Formulários liberados *</label><div class="col10" style="gap:6px">${T.modulos.map(([k,n])=>`<label class="row" style="gap:8px"><input type="checkbox" class="tmpM" value="${esc(k)}" ${k==='dds'?'checked':''}> ${esc(n)}</label>`).join('')}</div>
+  <div class="note">O link e a senha vão para o seu e-mail corporativo. Nada aparece nesta tela.</div>
+  <button class="btn p" data-a="tmpCriar">Criar e enviar para o meu e-mail</button></div></div>`;}
+Object.assign(A,{
+  tmpNovo:()=>{S.sheet={t:'tmp'};renderSheet();},
+  tmpFechar:()=>{S.sheet=null;renderSheet();},
+  tmpCriar:async()=>{const p={sonda:$('#tmpS').value.trim(),regional:$('#tmpR').value,descricao:$('#tmpD').value.trim(),modulos:[...document.querySelectorAll('.tmpM:checked')].map(x=>x.value)};
+    try{const r=await call('Criando e enviando…','appTempCriar',p);S.sheet=null;renderSheet();S.temps=await run('appTempListar');render(true);toast('Acesso criado. Link e senha enviados para '+r.enviadoPara+'.');}catch(e){toast(e.message);}},
+  tmpRenovar:async d=>{if(!confirm('Renovar este acesso por mais '+S.temps.dias+' dias? O link e a senha continuam os mesmos.'))return;try{await call('Renovando…','appTempRenovar',d.id);S.temps=await run('appTempListar');render(true);toast('Acesso renovado.');}catch(e){toast(e.message);}},
+  tmpRevogar:async d=>{if(!confirm('Revogar este acesso agora? A equipe perde o acesso na hora.'))return;try{await call('Revogando…','appTempRevogar',d.id);S.temps=await run('appTempListar');render(true);toast('Acesso revogado.');}catch(e){toast(e.message);}}
+});
+
 const ISP=m=>(S.cfg&&S.cfg.insp||{})[m];
 const LEGC={C:'s',NC:'n',NA:'na'};
 function mesN(v){v=String(v||'').trim();const m=v.match(/^(\d{1,2})\/(\d{4})$/);return m?m[2]+'-'+m[1].padStart(2,'0'):v;}
@@ -2396,7 +2423,7 @@ function mostrarEntrada(erro) {
     if (window.AVSMS_BOOT) window.AVSMS_BOOT.ready();
     return;
   }
-  try{S.cfg=await run('appIniciar');S.lista=await run('appListar');await OFF.iniciar();integraVisao();if(PAINEL_INI)S.screen='painel';render();if(MAPA_INI)A.mapa();}
+  try{try{S.cfg=await run('appIniciar');}catch(e0){if(!/SENHA_TEMPORARIA/.test(e0.message))throw e0;const s=(prompt('Acesso temporário: digite a senha de 6 dígitos repassada pelo administrador.')||'').trim();if(!/^\d{6}$/.test(s))throw new Error('Senha do acesso temporário não informada. Abra o link novamente.');TK=TK+'-'+s;try{localStorage.setItem('avsms_tk',TK);}catch(_){}S.cfg=await run('appIniciar');}S.lista=await run('appListar');await OFF.iniciar();integraVisao();if(PAINEL_INI)S.screen='painel';render();if(MAPA_INI)A.mapa();}
   catch(e){if(!TK_URL&&navigator.onLine&&!/Sem internet/.test(e.message)){try{localStorage.removeItem('avsms_tk');}catch(_){}}mostrarEntrada(e);}
   finally{if(document.getElementById('app').hasChildNodes())if (window.AVSMS_BOOT) window.AVSMS_BOOT.ready();}
 })();

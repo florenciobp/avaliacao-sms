@@ -287,7 +287,7 @@ body.avb-on main{padding-bottom:92px}
 const OFF = (function () {
   const API = 'https://script.google.com/macros/s/AKfycbxANod5YZVU2h4Pa7S1FS-cB_dp1q8JVUZORcdz4BGxgUo7K6ObaG55AMXSrQZkepuT/exec';
   const LEITURA = ['appIniciar', 'appListar', 'appAbrir', 'appMidia', 'appAprBase', 'appInspUltima', 'appKitUltimo', 'appRevisoresListar',
-    'appAdminListar', 'appEmailsListar', 'appAdminVersao', 'appListarValidacoesFotos', 'appVerValidacaoFotos'];
+    'appAdminListar', 'appEmailsListar', 'appAdminVersao', 'appListarValidacoesFotos', 'appVerValidacaoFotos', 'appSondasListar'];
   const SO_ONLINE = 'Sem internet: esta ação precisa de conexão. O que você preencher pode ser guardado e enviado depois.';
   let dbp = null, syncing = false, ultimoErro = '';
   const st = { pend: [], online: navigator.onLine, enviando: false, atual: null, servidor: null, confirmadoEm: null, envioSemConfirmacao: false };
@@ -633,13 +633,13 @@ const OFF = (function () {
 const PAINEL_INI=/(?:^|[?&])app=painel(?:&|$)/.test(location.search);
 /* Operação Integra BP (?app=integra): visão só de Sondas sobre os mesmos formulários, fluxo, PDF e e-mails. */
 const INTEGRA=/(?:^|[?&])app=integra(?:&|$)/.test(location.search),INT_MOD=['sonda','apr'];
-function integraVisao(){if(!INTEGRA)return;if(S.cfg&&S.cfg.modulos)for(const k in S.cfg.modulos)if(!INT_MOD.includes(k))S.cfg.modulos[k].oculto=true;S.lista=(S.lista||[]).filter(r=>INT_MOD.includes(r.modulo));}
+function integraVisao(){if(DDS_INI){if(S.cfg&&S.cfg.modulos)for(const k in S.cfg.modulos)if(k!=='dds')S.cfg.modulos[k].oculto=true;S.lista=(S.lista||[]).filter(r=>r.modulo==='dds');}if(!INTEGRA)return;if(S.cfg&&S.cfg.modulos)for(const k in S.cfg.modulos)if(!INT_MOD.includes(k))S.cfg.modulos[k].oculto=true;S.lista=(S.lista||[]).filter(r=>INT_MOD.includes(r.modulo));}
 const TK_URL=(function(){var m=(location.hash+'&'+location.search).match(/[#?&]u=([\w-]{4,64})/);if(m){try{history.replaceState(null,'',location.pathname);}catch(_){}}return m?m[1]:'';})();
 const TK=(function(t){try{if(t){localStorage.setItem('avsms_tk',t);return t;}return localStorage.getItem('avsms_tk')||'';}catch(_){return t||'';}})(TK_URL);
 const LOGO_W='hub/braserv.png';
 const ST={RASCUNHO:{l:'Rascunho',bg:'#D4D7E6',dot:'#5F68A3'},EM_REVISAO:{l:'Em revisão',bg:'#D8E4F3',dot:'#3E7AC2'},PENDENTE:{l:'Devolvido',bg:'#FDE7D8',dot:'#F7873B'},VALIDADO:{l:'Validado',bg:'#EEF1D7',dot:'#A8B937'}};
 const ACAO={RASCUNHO:'Rascunho salvo',EM_REVISAO:'Enviado à revisão · assinado pelo autor',PENDENTE:'Devolvido com parecer',VALIDADO:'Validado · assinado pelo aprovador'};
-const SIG={veiculos:'VE',bravaamb:'BA',bravaferr:'BF',sonda:'LV',fotografico:'RF',auditoria:'AC',apr:'APR',ambiente:'AI',perigos:'PR',eventos:'INV',criticos:'EC',preop:'IP',seguranca:'IS',extintores:'EX',autonomos:'CA',vcp:'VCP',kitamb:'KA'};
+const SIG={dds:'DDS',veiculos:'VE',bravaamb:'BA',bravaferr:'BF',sonda:'LV',fotografico:'RF',auditoria:'AC',apr:'APR',ambiente:'AI',perigos:'PR',eventos:'INV',criticos:'EC',preop:'IP',seguranca:'IS',extintores:'EX',autonomos:'CA',vcp:'VCP',kitamb:'KA'};
 const PAPEL={AUTOR:'Autor',REVISOR:'Revisor',AUTOR_REVISOR:'Autor e Revisor',ADMIN:'Admin'};
 const SEV=['I','II','III','IV','V'];
 const TONE={ok:['#EEF1D7','#A8B937'],mid:['#FAEED3','#E8AA21'],high:['#FDE7D8','#F7873B'],crit:['#F7873B','#F7873B'],none:['#fff','#D4D7E6']};
@@ -680,6 +680,7 @@ function calc(mod,d){
   if(mod==='apr'&&d.frequencia&&d.severidade){const c=APR[d.frequencia][SEV.indexOf(d.severidade)];return{classe:c,big:c,label:{T:'Tolerável',M:'Moderado',NT:'Não tolerável'}[c],line:'Frequência '+d.frequencia+' × Severidade '+d.severidade};}
   if(mod==='perigos'&&['a','b','c','d','s'].every(k=>typeof d[k]==='number')){const p=d.a*d.b+d.c+d.d,nr=p*d.s;const c=nr<16?'Aceitável':nr<=34?'Moderado':nr<=60?'Significativo':'Intolerável';return{classe:c,big:'NR '+nr,label:c,line:'P = ('+d.a+'×'+d.b+') + '+d.c+' + '+d.d+' = '+p+' · NR = P × S = '+p+' × '+d.s+' = '+nr};}
   if(mod==='ambiente'&&['fr','ca','bf','po','ic','i','ex','pe'].every(k=>typeof d[k]==='number')){const p=d.fr+d.ca+d.bf+d.po+d.ic,g=d.i+d.ex+d.pe;return{classe:d.classe||'',big:'GS '+p*g,label:d.classe?'Classe F001: '+d.classe:'Confirme a classe na matriz F001',line:'P = FR+CA+BF+PO+IC = '+p+' · G = I+EX+PE = '+g};}
+  if(mod==='dds')return calcDds(d);
   if(mod==='veiculos')return calcVeic(d);
   if(mod==='bravaamb')return calcBravaAmb(d);
   if(mod==='bravaferr')return calcBrava(d);
@@ -718,6 +719,7 @@ function validar(dr){
   if(dr.modulo==='bravaferr')validarBrava(dr,msgs,keys);
   if(dr.modulo==='bravaamb')validarBravaAmb(dr,msgs,keys);
   if(dr.modulo==='veiculos')validarVeic(dr,msgs,keys);
+  if(dr.modulo==='dds')validarDds(dr,msgs,keys);
   if(dr.modulo==='seguranca')validarSeg(dr,msgs,keys);
   if(dr.modulo==='kitamb')validarKit(dr,msgs,keys);
   if(dr.modulo==='vcp')validarVcp(dr,msgs,keys);
@@ -741,7 +743,7 @@ function validar(dr){
 function render(keep){
   const y=window.scrollY;
   $('#app').dataset.s=S.screen;
-  $('#app').innerHTML=S.screen==='form'?vForm():S.screen==='detail'?vDetail():S.screen==='admin'?vAdmin():S.screen==='filaFotos'?vFilaFotos():S.screen==='lixeira'?vLixeira():S.screen==='painel'?vPainel():vHome();
+  $('#app').innerHTML=S.screen==='form'?vForm():S.screen==='detail'?vDetail():S.screen==='admin'?vAdmin():S.screen==='filaFotos'?vFilaFotos():S.screen==='lixeira'?vLixeira():S.screen==='painel'?vPainel():S.screen==='mapa'?vMapa():vHome();
   if(S.screen==='home')renderList();
   if(window.AVSMS_BOOT) window.AVSMS_BOOT.montarMenu();
   renderSheet();
@@ -756,12 +758,13 @@ function vHome(){
   const cnt=k=>S.lista.filter(r=>k==='Todos'||r.status===k).length;
   return `<header class="hdr"><div class="b1"></div><div class="b2"></div>
     <div class="rel row sb"><img class="logo" src="${LOGO_W}" alt="Braserv"><div class="row"><a class="pill" href="${CENTRAL_URL}" target="_top" rel="noreferrer" aria-label="Voltar ao Hub de Acesso SMS" title="Voltar ao Hub de Acesso SMS" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg>Hub</a>${c.papel==='ADMIN'?'<button class="pill" data-a="admin">Usuários</button>':''}<button class="pill" data-a="reload" aria-label="Atualizar lista" style="width:44px;padding:0;font-size:20px">↻</button></div></div>
-    <div class="rel" style="margin-top:22px"><div class="eyebrow">${INTEGRA?'Operação Integra BP':'Avaliação SMS BP'}</div><h1 class="hello">Olá, ${esc(first.charAt(0).toUpperCase()+first.slice(1))}</h1>
+    <div class="rel" style="margin-top:22px"><div class="eyebrow">${INTEGRA?'Operação Integra BP':DDS_INI?'DDSMS · Diálogo Diário de Segurança':'Avaliação SMS BP'}</div><h1 class="hello">Olá, ${esc(first.charAt(0).toUpperCase()+first.slice(1))}</h1>
     <div class="hsub">${PAPEL[c.papel]} · Regional ${esc(c.regionais.includes('*')?'todas':c.regionais.join(', '))}</div></div></header>
   <main>${OFF.controlesHtml()}${OFF.homeHtml()}
     <div id="avManualSlot"></div>
     ${vPinHome()}
     <button class="queue" data-a="painel"><div><b>Painel de indicadores</b><span>Quantidades por sonda/unidade, procedimentos e relatórios</span></div></button>
+    ${!INTEGRA?'<button class="queue" data-a="mapa"><div><b>Mapeamento de sondas</b><span>Localização, situação, último DDSMS e maquete 3D</span></div></button>':''}
     <button class="queue" data-a="filaFotos"><div><b>Validação de fotos</b><span>Solicitações atribuídas a você</span></div></button>
     ${rev?`<button class="queue" data-a="queue"><div><b>Aguardando sua revisão</b><span>Sem autoaprovação</span></div><strong>${queue}</strong></button>`:''}
     ${c.papel!=='REVISOR'?`<section class="col"><h2 class="h2">Nova avaliação</h2><div class="tiles">${Object.keys(SIG).filter(k=>c.modulos[k]&&!c.modulos[k].oculto).map(k=>k==='fotografico'?`<button class="tile" data-a="novoModelo" data-kind="id100"><span class="badge">RF</span><b>Relatório fotográfico · ID-100</b><small>ID-100 Rev. 03 · observação e correção por item</small></button>`:`<button class="tile" data-a="novo" data-m="${k}"><span class="badge">${SIG[k]}</span><b>${esc(c.modulos[k].nome)}</b><small>${esc(c.modulos[k].fonte)}</small></button>`).join('')}${!INTEGRA?'<button class="tile" data-a="novoModelo" data-kind="alerta"><span class="badge">AL</span><b>Alerta de SMS</b><small>IT_SMS_003 F2 Rev. 06 · registro e sinalização</small></button>':''}${!INTEGRA&&c.modulos.seguranca&&(S.cfg.seg||{}).MA?`<button class="tile" data-a="novo" data-m="seguranca" data-f="${esc(Object.keys(SEGOPC).find(k=>SEGOPC[k]==='MA'))}"><span class="badge">MA</span><b>Inspeção de meio ambiente</b><small>IT_SMS_007 F3 Rev. 02 · 25 itens · relatório somente ambiental</small></button>`:''}</div></section>`:''}
@@ -777,7 +780,7 @@ function vHome(){
   </main>`;
 }
 /* Painel de indicadores: calculado sobre os registros que o usuário pode ver (mesma regra de acesso da lista). */
-const PN_DOC={veiculos:'PRO_SMS_021 F2',bravaamb:'02.01.01 Rev. 02',bravaferr:'ANX-02-PG-CORP-SMS-064',apr:'PRO_SMS_009 F1',auditoria:'PRO_SMS_004 F1',fotografico:'ID-100',seguranca:'IT_SMS_007',vcp:'PRO_SMS_003',autonomos:'PRO_SMS_023 F1',eventos:'PRO_SMS_016',criticos:'PRO_SMS_017',extintores:'PRO_SMS_008 F1',preop:'ID-209',ambiente:'PRO_SMS_012',perigos:'PRO_SMS_013'};
+const PN_DOC={dds:'IT_SMS_003 F4',veiculos:'PRO_SMS_021 F2',bravaamb:'02.01.01 Rev. 02',bravaferr:'ANX-02-PG-CORP-SMS-064',apr:'PRO_SMS_009 F1',auditoria:'PRO_SMS_004 F1',fotografico:'ID-100',seguranca:'IT_SMS_007',vcp:'PRO_SMS_003',autonomos:'PRO_SMS_023 F1',eventos:'PRO_SMS_016',criticos:'PRO_SMS_017',extintores:'PRO_SMS_008 F1',preop:'ID-209',ambiente:'PRO_SMS_012',perigos:'PRO_SMS_013'};
 const PN_CORES=['#293684','#3E7AC2','#E8AA21','#F7873B','#A8B937','#5F68A3'];
 const PNF={per:'tudo',unid:'',orig:'',st:''};
 const PN_PER={tudo:'Todo o período',mes:'Mês atual',d30:'30 dias',d90:'90 dias'};
@@ -818,6 +821,7 @@ function vPainel(){
   <main>
     <section class="col10">${pnChips('per',Object.entries(PN_PER))}${todasUnid.length>1?pnChips('unid',[['','Todas as unidades'],...todasUnid.map(u=>[u,u])]):''}${INTEGRA?'':pnChips('orig',[['','Os dois apps'],['Avaliação SMS','Avaliação SMS'],['Integra BP','Integra BP']])}</section>
     <div class="pn-kpis">${kpi('Relatórios',L.length,'',0)}${kpi('Validados',n('VALIDADO'),'VALIDADO',4)}${kpi('Rascunhos',n('RASCUNHO'),'RASCUNHO',2)}${kpi('Em revisão',n('EM_REVISAO'),'EM_REVISAO',1)}${kpi('Devolvidos',n('PENDENTE'),'PENDENTE',3)}${kpi('Desvios',desv,null,5)}</div>
+    ${pnDds(L)}
     <section class="col10"><h2 class="sec">Pendências (${pend.length})</h2>${pend.slice(0,5).map(r=>pnItem(r,`<span class="badge" style="background:#FAEED3;color:#7A4E00">${pnDias(r.atualizadoEm)} dia(s) sem movimento</span>`)).join('')||'<div class="empty">Nada pendente.</div>'}${pend.length>5?'<span class="muted sm">Mostrando as 5 mais antigas.</span>':''}</section>
     <section class="col10"><h2 class="sec">Por sonda ou unidade</h2>${pnTab(['Sonda / unidade',...mods.map(m=>SIG[m]),'Total','Validados'],unids.map(([u,q])=>{const l=L.filter(r=>pnUnid(r.unidade)===u);return[u,...mods.map(m=>l.filter(r=>r.modulo===m).length),q,Math.round(100*l.filter(r=>r.status==='VALIDADO').length/q)+'%'];}))}<span class="muted sm">${mods.map(m=>SIG[m]+' = '+esc(pnNome(m))).join(' · ')}</span></section>
     <section class="col10"><h2 class="sec">Por tipo de relatório</h2>${pnBarras(conta(L,r=>pnNome(r.modulo)).sort((a,b)=>b[1]-a[1]))}</section>
@@ -918,7 +922,7 @@ function vChecklist(ek){
   </div>`;}).join('')}`).join('')}`;
 }
 function vCalc(mod,d){
-  if(!['apr','perigos','ambiente','auditoria','preop'].includes(mod)&&!ISP(mod)&&mod!=='bravaferr'&&mod!=='bravaamb'&&mod!=='veiculos'&&mod!=='seguranca'&&mod!=='kitamb'&&mod!=='vcp'&&mod!=='sonda')return '';
+  if(!['apr','perigos','ambiente','auditoria','preop'].includes(mod)&&!ISP(mod)&&mod!=='bravaferr'&&mod!=='bravaamb'&&mod!=='veiculos'&&mod!=='dds'&&mod!=='seguranca'&&mod!=='kitamb'&&mod!=='vcp'&&mod!=='sonda')return '';
   const r=calc(mod,d),t=TONE[r?toneOf(r.classe):'none'];
   let mx='';
   if(mod==='apr'){const A=S.cfg.apr;mx=`<div class="mx"><span class="hd"></span>${SEV.map(s=>`<span class="hd">${s}</span>`).join('')}${['A','B','C','D','E'].map(f=>`<span class="hd">${f}</span>${A[f].map((c,j)=>{const sel=d.frequencia===f&&d.severidade===SEV[j];return `<span style="background:${TONE[toneOf(c)][0]};box-shadow:inset 0 0 0 2px ${sel?'#293684':'transparent'};font-weight:${sel?800:500}">${c}</span>`;}).join('')}`).join('')}</div><span class="muted sm">Linhas: frequência · Colunas: severidade</span>`;}
@@ -951,8 +955,8 @@ function vForm(){
     ${fInput('app','nome','Nome do responsável',dr.app.nome,true,ek)}
     ${fInput('app','matricula','Matrícula',dr.app.matricula,true,ek,'text','numeric')}
     ${dr.modulo==='auditoria'?vDesvios():''}
-    <h3 class="sec">${dr.modulo==='preop'?'Identificação do equipamento':dr.modulo==='seguranca'?'Dados gerais · IT_SMS_007':dr.modulo==='kitamb'?'Lacre e responsável · IT_SMS_007 F3':dr.modulo==='vcp'?'Relatório de aplicação de VCP · PRO_SMS_003 F1 Rev. 08':ISP(dr.modulo)?'Dados gerais · '+esc(ISP(dr.modulo).processo):dr.modulo==='fotografico'?'Identificação do serviço · ID-100 Rev. 03':dr.modulo==='veiculos'?'Inspeção de veículos · PRO_SMS_021 F2 Rev. 14':'Formulário oficial'}</h3>
-    ${dr.modulo==='veiculos'?vVeic(ek):dr.modulo==='bravaamb'?vBravaAmb(ek):dr.modulo==='bravaferr'?vBrava(ek):dr.modulo==='sonda'?vSonda():dr.modulo==='vcp'?vVcp(ek):dr.modulo==='kitamb'?vKit(ek):dr.modulo==='seguranca'?vSeg(ek):ISP(dr.modulo)?vInsp(ek):dr.modulo==='preop'?(()=>{const fs=visFields(dr.modulo,dr.dados),i=fs.findIndex(f=>f[0]==='anotacoes');return fs.slice(0,i).map(f=>fField(f,dr.dados[f[0]],ek)).join('')+vChecklist(ek)+'<h3 class="sec">Status do equipamento e assinaturas</h3>'+fs.slice(i).map(f=>fField(f,dr.dados[f[0]],ek)).join('');})():dr.modulo==='apr'?vApr(ek):visFields(dr.modulo,dr.dados).map(f=>fField(f,dr.dados[f[0]],ek)).join('')}
+    <h3 class="sec">${dr.modulo==='preop'?'Identificação do equipamento':dr.modulo==='seguranca'?'Dados gerais · IT_SMS_007':dr.modulo==='kitamb'?'Lacre e responsável · IT_SMS_007 F3':dr.modulo==='vcp'?'Relatório de aplicação de VCP · PRO_SMS_003 F1 Rev. 08':ISP(dr.modulo)?'Dados gerais · '+esc(ISP(dr.modulo).processo):dr.modulo==='fotografico'?'Identificação do serviço · ID-100 Rev. 03':dr.modulo==='veiculos'?'Inspeção de veículos · PRO_SMS_021 F2 Rev. 14':dr.modulo==='dds'?'DDSMS · IT_SMS_003 F4 Rev. 10':'Formulário oficial'}</h3>
+    ${dr.modulo==='dds'?vDds(ek):dr.modulo==='veiculos'?vVeic(ek):dr.modulo==='bravaamb'?vBravaAmb(ek):dr.modulo==='bravaferr'?vBrava(ek):dr.modulo==='sonda'?vSonda():dr.modulo==='vcp'?vVcp(ek):dr.modulo==='kitamb'?vKit(ek):dr.modulo==='seguranca'?vSeg(ek):ISP(dr.modulo)?vInsp(ek):dr.modulo==='preop'?(()=>{const fs=visFields(dr.modulo,dr.dados),i=fs.findIndex(f=>f[0]==='anotacoes');return fs.slice(0,i).map(f=>fField(f,dr.dados[f[0]],ek)).join('')+vChecklist(ek)+'<h3 class="sec">Status do equipamento e assinaturas</h3>'+fs.slice(i).map(f=>fField(f,dr.dados[f[0]],ek)).join('');})():dr.modulo==='apr'?vApr(ek):visFields(dr.modulo,dr.dados).map(f=>fField(f,dr.dados[f[0]],ek)).join('')}
     ${foto15(dr)?'':vEvid()}
     <div id="calc">${vCalc(dr.modulo,dr.dados)}</div>
   </main>
@@ -975,6 +979,7 @@ function dataRows(r){
   if(r.modulo==='bravaferr')rowsBrava(r,rows);
   if(r.modulo==='bravaamb')rowsBravaAmb(r,rows);
   if(r.modulo==='veiculos')rowsVeic(r,rows);
+  if(r.modulo==='dds')rowsDds(r,rows);
   if(r.modulo==='seguranca')rowsSeg(r,rows);
   if(r.modulo==='kitamb')rowsKit(r,rows);
   if(r.modulo==='vcp')rowsVcp(r,rows);
@@ -1119,6 +1124,8 @@ function renderSheet(){
   const el=$('#sheet'),s=S.sheet;
   if(!s){el.innerHTML='';return;}
   const c=S.cfg;
+  if(s.t==='ddsTemas'){el.innerHTML=ddsTemasSheet();return;}
+  if(s.t==='mp'){el.innerHTML=mpForm(s.s);return;}
   if(s.t==='sign'){
     el.innerHTML=`<div class="ov"><div class="sheet"><span class="grab"></span>
       <div class="col10" style="gap:4px"><span class="h" style="font-size:20px;font-weight:700">${s.para==='aprov'?'Validar e assinar':'Assinar e enviar'}</span><span class="muted" style="font-size:13px">${s.para==='aprov'?'Aprovador/gestor':'Autor/auditor'} · conta ${esc(c.email)}</span></div>
@@ -1826,6 +1833,115 @@ Object.assign(A,{
 ['input','change'].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(!S.draft||S.draft.modulo!=='veiculos'||!t.dataset||!t.dataset.vi)return;
   const it=S.draft.dados.itens=S.draft.dados.itens||{},x=it[t.dataset.vi]=it[t.dataset.vi]||{v:''};x[t.dataset.vk]=t.value;}));
 
+/* ---------- DDSMS · IT_SMS_003 F4 (o servidor revalida) ---------- */
+function ddsDias(d){return d.dias||(d.dias=[{data:S.draft&&S.draft.data||'',tema:'',ministrante:'',funcao:'',turno:'',epiOk:false,epiResp:''}]);}
+function ddsParts(d){return d.participantes||(d.participantes=[{nome:'',matricula:'',p:[]}]);}
+function calcDds(d){const ds=(d.dias||[]).map((x,i)=>[x,i]).filter(([x])=>x.data&&x.tema),pp=(d.participantes||[]).filter(p=>p.nome),pres=ds.reduce((t,[,i])=>t+pp.filter(p=>(p.p||[])[i]).length,0),epi=ds.filter(([x])=>x.epiOk).length,md=ds.length?Math.round(pres/ds.length*10)/10:0;
+  return{classe:!ds.length?'':epi===ds.length?'Aceitável':'Moderado',big:String(ds.length),label:'DDSMS realizado(s)',line:pp.length+' participante(s) · '+pres+' presença(s) · média '+String(md).replace('.',',')+' por DDS · EPI verificado em '+epi+' de '+ds.length+' dia(s)'};}
+function validarDds(dr,msgs,keys){const d=dr.dados,ds=d.dias||[],pp=(d.participantes||[]).filter(p=>p.nome||p.matricula),us=ds.filter(x=>x.data||x.tema||x.ministrante),vis={};
+  if(!us.length){msgs.push('Registre pelo menos um dia de DDSMS (data, tema e quem ministrou).');keys.push('dd:0');}
+  ds.forEach((x,i)=>{if(!(x.data||x.tema||x.ministrante))return;if(!x.data||!x.tema||!x.ministrante||!x.funcao){msgs.push('Dia '+(i+1)+': informe data, tema, quem ministrou e a função.');keys.push('dd:'+i);}
+    if(x.data&&vis[x.data]){msgs.push('Dia '+(i+1)+': data repetida.');keys.push('dd:'+i);}vis[x.data]=1;if(x.epiOk&&!String(x.epiResp||'').trim()){msgs.push('Dia '+(i+1)+': informe quem verificou os EPI’s.');keys.push('dd:'+i);}});
+  const dt=Object.keys(vis).filter(Boolean).sort();if(dt.length>1&&(Date.parse(dt[dt.length-1])-Date.parse(dt[0]))/864e5>6)msgs.push('Os dias do F4 devem caber numa mesma semana (até 7 dias).');
+  if(!pp.length){msgs.push('Inclua os participantes com nome e matrícula.');keys.push('dp:0');}
+  pp.forEach((p,i)=>{if(!p.nome||!p.matricula){msgs.push('Participante '+(i+1)+': informe nome completo e matrícula.');keys.push('dp:'+i);}else if(!(p.p||[]).some(Boolean)){msgs.push('Participante '+(i+1)+': marque a presença em pelo menos um dia.');keys.push('dp:'+i);}});}
+function vDds(ek){const d=S.draft.dados,D=S.cfg.dds,ds=ddsDias(d),pp=ddsParts(d),fs=visFields('dds',d);
+  const temasOpt=`<datalist id="ddsTemas">${D.temas.map(([g,L])=>L.map(t=>`<option value="${esc(t)}">${esc(g)}</option>`).join('')).join('')}</datalist>`;
+  const dia=(x,i)=>`<div class="box ${ek.has('dd:'+i)?'err':''}"><div class="row sb"><b>Dia ${i+1}</b>${ds.length>1?`<button type="button" class="lnk" data-a="ddDel" data-i="${i}">Remover</button>`:''}</div>
+    <label class="lbl">Data *</label><input class="inp" type="date" data-dd="${i}" data-dk="data" value="${esc(x.data)}">
+    <label class="lbl">Tema *</label><input class="inp" list="ddsTemas" data-dd="${i}" data-dk="tema" value="${esc(x.tema)}" maxlength="240" placeholder="Escreva ou escolha do banco de temas">
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px"><button type="button" class="lnk" data-a="ddTemas" data-i="${i}">Banco de temas</button></div>
+    <label class="lbl">Ministrado por *</label><input class="inp" data-dd="${i}" data-dk="ministrante" value="${esc(x.ministrante)}" maxlength="120" placeholder="Nome de quem conduziu">
+    <label class="lbl">Função *</label><div class="chips">${D.ministrantes.map(o=>`<button type="button" class="chip ${x.funcao===o?'on':''}" data-a="ddPick" data-i="${i}" data-k="funcao" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+    <label class="lbl">Turno</label><div class="chips">${D.turnos.map(o=>`<button type="button" class="chip ${x.turno===o?'on':''}" data-a="ddPick" data-i="${i}" data-k="turno" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>
+    <label class="row" style="gap:8px;margin-top:8px"><input type="checkbox" data-dd="${i}" data-dk="epiOk" ${x.epiOk?'checked':''}> EPI’s da turma verificados pelo encarregado</label>
+    ${x.epiOk?`<input class="inp" data-dd="${i}" data-dk="epiResp" value="${esc(x.epiResp)}" maxlength="120" placeholder="Quem verificou *">`:''}</div>`;
+  const part=(p,i)=>`<div class="box ${ek.has('dp:'+i)?'err':''}"><div class="row sb"><b>Participante ${i+1}</b>${pp.length>1?`<button type="button" class="lnk" data-a="dpDel" data-i="${i}">Remover</button>`:''}</div>
+    <input class="inp" data-dp="${i}" data-pk="nome" value="${esc(p.nome)}" maxlength="120" placeholder="Nome completo *" autocomplete="off">
+    <input class="inp" data-dp="${i}" data-pk="matricula" value="${esc(p.matricula)}" maxlength="30" placeholder="Matrícula *" autocomplete="off">
+    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${ds.map((x,j)=>`<button type="button" class="chip ${(p.p||[])[j]?'on':''}" data-a="dpPres" data-i="${i}" data-j="${j}">${x.data?esc(x.data.slice(8,10)+'/'+x.data.slice(5,7)):'Dia '+(j+1)}</button>`).join('')}</div></div>`;
+  return temasOpt+fs.map(f=>fField(f,d[f[0]],ek)).join('')+
+  `<div class="note b"><b>${esc(D.codigo)} · ${esc(D.processo)} · Rev. ${esc(D.revisao)}</b>${esc(D.obs)}</div>
+  <h3 class="sec">Dias e temas (até ${D.maxDias})</h3>${ds.map(dia).join('')}${ds.length<D.maxDias?'<button type="button" class="btn" data-a="ddAdd">+ Adicionar dia</button>':''}
+  <h3 class="sec">Participantes (${pp.filter(p=>p.nome).length})</h3><div class="note">${esc(D.declaracao)}</div>
+  <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="lnk" data-a="dpTodos">Marcar todos presentes em todos os dias</button></div>
+  ${pp.map(part).join('')}${pp.length<D.maxPart?'<button type="button" class="btn" data-a="dpAdd">+ Adicionar participante</button>':''}
+  <div class="note">${esc(D.epiNota)}</div>`;}
+function rowsDds(r,rows){const d=r.dados||{};(d.dias||[]).filter(x=>x.data).forEach(x=>rows.push([fmtD(x.data)+' · DDSMS',x.tema+'\n'+x.ministrante+(x.funcao?' · '+x.funcao:'')+(x.turno?' · '+x.turno:'')+'\nEPI: '+(x.epiOk?'verificado por '+x.epiResp:'não verificado')]));
+  rows.push(['Participantes',String((d.participantes||[]).filter(p=>p.nome).length)]);}
+Object.assign(A,{
+  ddAdd:()=>{const ds=ddsDias(S.draft.dados);if(ds.length<S.cfg.dds.maxDias){const u=ds[ds.length-1]||{};let nx='';if(u.data){const t=new Date(u.data+'T12:00:00');t.setDate(t.getDate()+1);nx=t.toISOString().slice(0,10);}ds.push({data:nx,tema:'',ministrante:u.ministrante||'',funcao:u.funcao||'',turno:'',epiOk:false,epiResp:''});}render(true);},
+  ddDel:d=>{const i=Number(d.i);S.draft.dados.dias.splice(i,1);(S.draft.dados.participantes||[]).forEach(p=>{if(p.p)p.p.splice(i,1);});render(true);},
+  ddPick:d=>{const x=S.draft.dados.dias[Number(d.i)];x[d.k]=x[d.k]===d.v?'':d.v;render(true);},
+  ddTemas:d=>{S.sheet={t:'ddsTemas',i:Number(d.i)};renderSheet();},
+  ddTemaEsc:d=>{const x=S.draft.dados.dias[S.sheet.i];x.tema=d.v;S.sheet=null;renderSheet();render(true);},
+  ddFechar:()=>{S.sheet=null;renderSheet();},
+  dpAdd:()=>{ddsParts(S.draft.dados).push({nome:'',matricula:'',p:[]});render(true);},
+  dpDel:d=>{S.draft.dados.participantes.splice(Number(d.i),1);render(true);},
+  dpPres:d=>{const p=S.draft.dados.participantes[Number(d.i)];p.p=p.p||[];p.p[Number(d.j)]=!p.p[Number(d.j)];render(true);},
+  dpTodos:()=>{const n=(S.draft.dados.dias||[]).length;(S.draft.dados.participantes||[]).forEach(p=>{if(p.nome)p.p=Array.from({length:n},()=>true);});render(true);}
+});
+['input','change'].forEach(ev=>document.addEventListener(ev,e=>{const t=e.target;if(!S.draft||S.draft.modulo!=='dds'||!t.dataset)return;
+  if(t.dataset.dd!=null){const x=S.draft.dados.dias[Number(t.dataset.dd)];if(!x)return;x[t.dataset.dk]=t.type==='checkbox'?t.checked:t.value;if(ev==='change'&&(t.type==='checkbox'||t.type==='date'))render(true);}
+  else if(t.dataset.dp!=null){const p=S.draft.dados.participantes[Number(t.dataset.dp)];if(p)p[t.dataset.pk]=t.value;}}));
+function ddsTemasSheet(){const D=S.cfg.dds;return `<div class="ov"><div class="sheet"><span class="grab"></span><div class="row sb"><span class="h" style="font-size:20px;font-weight:700">Banco de temas</span><button class="lnk" data-a="ddFechar">Fechar</button></div>
+  <span class="muted sm">Toque num tema para usar no dia ${S.sheet.i+1}. Você pode ajustar o texto depois.</span>
+  ${D.temas.map(([g,L])=>`<h3 class="sec">${esc(g)}</h3><div class="col10" style="gap:6px">${L.map(t=>`<button type="button" class="item" data-a="ddTemaEsc" data-v="${esc(t)}"><span class="t">${esc(t)}</span></button>`).join('')}</div>`).join('')}</div></div>`;}
+
+/* ---------- Indicadores de DDSMS (Painel) ---------- */
+function pnDds(L){const R=L.filter(r=>r.modulo==='dds'&&r.dds);if(!R.length)return '';
+  const t=R.reduce((a,r)=>({d:a.d+r.dds.dias,p:a.p+r.dds.presencas,e:a.e+r.dds.epi}),{d:0,p:0,e:0});
+  const por={};R.forEach(r=>{const u=pnUnid(r.unidade),o=por[u]||(por[u]={d:0,p:0,e:0,u:''});o.d+=r.dds.dias;o.p+=r.dds.presencas;o.e+=r.dds.epi;const ul=(r.dds.ultimo||'');if(ul>o.u)o.u=ul;});
+  return `<section class="col10"><h2 class="sec">DDSMS · IT_SMS_003 F4</h2><div class="pn-kpis"><div class="pn-k" style="border-top-color:${PN_CORES[0]}"><strong>${t.d}</strong><span>DDSMS realizados</span></div><div class="pn-k" style="border-top-color:${PN_CORES[1]}"><strong>${t.p}</strong><span>Presenças</span></div><div class="pn-k" style="border-top-color:${PN_CORES[2]}"><strong>${t.d?String(Math.round(t.p/t.d*10)/10).replace('.',','):'—'}</strong><span>Média por DDS</span></div><div class="pn-k" style="border-top-color:${PN_CORES[4]}"><strong>${t.d?Math.round(100*t.e/t.d)+'%':'—'}</strong><span>EPI verificado</span></div></div>
+  ${pnTab(['Sonda / unidade','DDSMS','Presenças','Média','EPI verificado','Último DDS'],Object.entries(por).sort((a,b)=>b[1].d-a[1].d).map(([u,o])=>[u,o.d,o.p,o.d?String(Math.round(o.p/o.d*10)/10).replace('.',','):'—',o.d?Math.round(100*o.e/o.d)+'%':'—',o.u?fmtD(o.u):'—']))}</section>`;}
+
+/* ---------- Mapeamento de sondas: mapa (com internet) e lista (sempre), link da maquete 3D ---------- */
+const MAPA_INI=/(?:^|[?&])app=mapa(?:&|$)/.test(location.search),DDS_INI=/(?:^|[?&])app=dds(?:&|$)/.test(location.search);
+const MP_COR={'Operando':'#A8B937','Em DTM':'#F7873B','Parada / manutenção':'#E8AA21','Desmobilizada':'#8A8FA8'};
+function mpResumo(s){const L=(S.lista||[]).filter(r=>pnUnid(r.unidade).toUpperCase()===pnUnid(s.sonda).toUpperCase()||String(r.unidade||'').toUpperCase().includes(s.sonda.toUpperCase()));
+  const dds=L.filter(r=>r.modulo==='dds').map(r=>r.dds&&r.dds.ultimo||r.data).sort().pop()||'',ult=L.map(r=>r.data).sort().pop()||'';
+  const d30=L.filter(r=>pnDias(r.data+'T12:00:00')<=30).length;return{dds,ult,d30,n:L.length};}
+function vMapa(){const M=S.mapa||{sondas:[],situacoes:[]},f=S.mpF||'',L=M.sondas.filter(s=>!f||s.situacao===f),com=L.filter(s=>s.lat!=null&&s.lng!=null);
+  return `<div class="top"><button class="back" data-a="home" aria-label="Voltar">‹</button><div class="grow"><div class="ttl">Mapeamento de sondas</div><div class="muted sm">Localização, situação, DDSMS e maquete 3D</div></div><img class="logo-interna" src="${LOGO_B}" alt="Braserv"></div>
+  <main><section class="col10">
+    <div class="scroller">${[['','Todas '+M.sondas.length],...(M.situacoes||[]).map(x=>[x,x+' '+M.sondas.filter(s=>s.situacao===x).length])].map(([v,l])=>`<button class="fchip ${f===v?'on':''}" data-a="mpF" data-v="${esc(v)}">${esc(l)}</button>`).join('')}</div>
+    <div id="mpMapa" style="height:340px;border-radius:14px;overflow:hidden;background:#E9ECF5;display:flex;align-items:center;justify-content:center"><span class="muted sm">${navigator.onLine?(com.length?'Carregando o mapa…':'Nenhuma sonda com coordenadas ainda.'):'Sem internet: o mapa não carrega, mas a lista abaixo funciona.'}</span></div>
+    ${M.podeEditar?'<button class="btn" data-a="mpNovo">+ Cadastrar sonda no mapa</button>':''}
+    ${L.length?L.map(s=>{const r=mpResumo(s);return `<div class="box"><div class="row sb"><b>${esc(s.sonda)}</b><span class="badge" style="background:${MP_COR[s.situacao]||'#D4D7E6'};color:#fff">${esc(s.situacao||'—')}</span></div>
+      <span class="muted sm">${esc(s.regional)}${s.local?' · '+esc(s.local):''}${s.cliente?' · '+esc(s.cliente):''}</span>
+      <span class="muted sm">Último DDSMS: ${r.dds?fmtD(r.dds):'—'} · registros em 30 dias: ${r.d30} · último registro: ${r.ult?fmtD(r.ult):'—'}</span>
+      <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">${s.lat!=null?`<a class="pill" href="https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}" target="_blank" rel="noreferrer">Abrir no Maps</a>`:''}${s.maquete?`<a class="pill" href="${esc(s.maquete)}" target="_blank" rel="noreferrer">Maquete 3D</a>`:''}<button class="pill" data-a="mpDds" data-s="${esc(s.sonda)}" data-r="${esc(s.regional)}">Novo DDSMS</button>${M.podeEditar?`<button class="pill" data-a="mpEdit" data-s="${esc(s.sonda)}">Editar</button>`:''}</div></div>`;}).join(''):'<div class="empty">Nenhuma sonda cadastrada.'+(M.podeEditar?' Use “Cadastrar sonda no mapa”.':' Peça ao revisor da regional para cadastrar.')+'</div>'}
+  </section></main>`;}
+function mpForm(s){const M=S.mapa,rg=S.cfg.regionais.includes('*')?S.cfg.regionaisDisponiveis||[]:S.cfg.regionais;s=s||{sonda:'',regional:rg[0]||'',local:'',lat:'',lng:'',situacao:'Operando',cliente:'',maquete:''};
+  return `<div class="ov"><div class="sheet"><span class="grab"></span><div class="row sb"><span class="h" style="font-size:20px;font-weight:700">${s.sonda?'Editar sonda':'Cadastrar sonda'}</span><button class="lnk" data-a="ddFechar">Fechar</button></div>
+  <label class="lbl">Sonda *</label><input class="inp" id="mpS" value="${esc(s.sonda)}" maxlength="60" placeholder="Ex.: SPT 145" ${s.sonda?'readonly':''}>
+  <label class="lbl">Regional *</label><select class="inp" id="mpR">${rg.map(r=>`<option ${r===s.regional?'selected':''}>${esc(r)}</option>`).join('')}</select>
+  <label class="lbl">Local / poço</label><input class="inp" id="mpL" value="${esc(s.local)}" maxlength="160">
+  <label class="lbl">Cliente</label><input class="inp" id="mpC" value="${esc(s.cliente)}" maxlength="80">
+  <label class="lbl">Situação</label><select class="inp" id="mpSt">${M.situacoes.map(x=>`<option ${x===s.situacao?'selected':''}>${esc(x)}</option>`).join('')}</select>
+  <label class="lbl">Latitude / longitude</label><div class="row" style="gap:6px"><input class="inp" id="mpLa" value="${s.lat==null?'':esc(s.lat)}" inputmode="decimal" placeholder="-12,345678"><input class="inp" id="mpLo" value="${s.lng==null?'':esc(s.lng)}" inputmode="decimal" placeholder="-38,123456"></div>
+  <button type="button" class="lnk" data-a="mpGps">Usar a localização deste aparelho (na sonda)</button>
+  <label class="lbl">Link da maquete 3D</label><input class="inp" id="mpMq" value="${esc(s.maquete)}" maxlength="400" placeholder="https://…">
+  <button class="btn" data-a="mpSalvar">Salvar</button>${s.sonda?'<button class="lnk" data-a="mpRemover" style="color:#A61B1B">Remover do mapa</button>':''}</div></div>`;}
+function mpDesenhar(){const el=document.getElementById('mpMapa'),M=S.mapa;if(!el||!M||!navigator.onLine)return;const f=S.mpF||'',P=M.sondas.filter(s=>(!f||s.situacao===f)&&s.lat!=null&&s.lng!=null);if(!P.length)return;
+  const go=()=>{try{if(S._mp){S._mp.remove();S._mp=null;}el.innerHTML='';const mp=L.map(el,{zoomControl:true});S._mp=mp;L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap'}).addTo(mp);
+    const b=[];P.forEach(s=>{const r=mpResumo(s),c=MP_COR[s.situacao]||'#293684';L.circleMarker([s.lat,s.lng],{radius:9,color:'#fff',weight:2,fillColor:c,fillOpacity:1}).addTo(mp).bindPopup('<b>'+esc(s.sonda)+'</b><br>'+esc(s.situacao||'')+'<br>'+esc(s.local||'')+'<br>Último DDSMS: '+(r.dds?fmtD(r.dds):'—')+(s.maquete?'<br><a href="'+esc(s.maquete)+'" target="_blank" rel="noreferrer">Abrir maquete 3D</a>':''));b.push([s.lat,s.lng]);});
+    if(b.length===1)mp.setView(b[0],11);else mp.fitBounds(b,{padding:[30,30]});}catch(_){el.innerHTML='<span class="muted sm">Não foi possível abrir o mapa agora. Use a lista.</span>';}};
+  if(window.L)return go();if(document.getElementById('lfCss'))return;const c=document.createElement('link');c.id='lfCss';c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(c);
+  const j=document.createElement('script');j.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';j.onload=go;j.onerror=()=>{el.innerHTML='<span class="muted sm">Mapa indisponível. Use a lista.</span>';};document.head.appendChild(j);}
+async function mpCarregar(){try{S.mapa=await call('Carregando sondas…','appSondasListar');}catch(e){toast(e.message);S.mapa=S.mapa||{sondas:[],situacoes:[],podeEditar:false};}}
+Object.assign(A,{
+  mapa:async()=>{S.screen='mapa';S.sheet=null;render();await mpCarregar();render(true);mpDesenhar();},
+  mpF:d=>{S.mpF=d.v;render(true);mpDesenhar();},
+  mpNovo:()=>{S.sheet={t:'mp',s:null};renderSheet();},
+  mpEdit:d=>{S.sheet={t:'mp',s:S.mapa.sondas.find(x=>x.sonda===d.s)};renderSheet();},
+  mpGps:()=>{if(!navigator.geolocation)return toast('Este aparelho não informa a localização.');navigator.geolocation.getCurrentPosition(p=>{$('#mpLa').value=p.coords.latitude.toFixed(6);$('#mpLo').value=p.coords.longitude.toFixed(6);},()=>toast('Localização não autorizada.'),{enableHighAccuracy:true,timeout:15000});},
+  mpSalvar:async()=>{const s={sonda:$('#mpS').value.trim(),regional:$('#mpR').value,local:$('#mpL').value,cliente:$('#mpC').value,situacao:$('#mpSt').value,lat:$('#mpLa').value.trim(),lng:$('#mpLo').value.trim(),maquete:$('#mpMq').value.trim()};
+    try{S.mapa=await call('Salvando…','appSondasSalvar',s);S.sheet=null;renderSheet();render(true);mpDesenhar();toast('Sonda salva no mapa.');}catch(e){toast(e.message);}},
+  mpRemover:async()=>{const s=S.sheet.s;try{S.mapa=await call('Removendo…','appSondasSalvar',{sonda:s.sonda,regional:s.regional,remover:true});S.sheet=null;renderSheet();render(true);mpDesenhar();}catch(e){toast(e.message);}},
+  mpDds:d=>{if(!S.cfg.modulos.dds)return;S.draft=novoRascunho('dds');S.draft.unidade=d.s;if(S.cfg.regionais.includes(d.r)||S.cfg.regionais.includes('*'))S.draft.regional=d.r;S.errs=[];S.errKeys=[];S.screen='form';render();}
+});
+
 const ISP=m=>(S.cfg&&S.cfg.insp||{})[m];
 const LEGC={C:'s',NC:'n',NA:'na'};
 function mesN(v){v=String(v||'').trim();const m=v.match(/^(\d{1,2})\/(\d{4})$/);return m?m[2]+'-'+m[1].padStart(2,'0'):v;}
@@ -2280,7 +2396,7 @@ function mostrarEntrada(erro) {
     if (window.AVSMS_BOOT) window.AVSMS_BOOT.ready();
     return;
   }
-  try{S.cfg=await run('appIniciar');S.lista=await run('appListar');await OFF.iniciar();integraVisao();if(PAINEL_INI)S.screen='painel';render();}
+  try{S.cfg=await run('appIniciar');S.lista=await run('appListar');await OFF.iniciar();integraVisao();if(PAINEL_INI)S.screen='painel';render();if(MAPA_INI)A.mapa();}
   catch(e){if(!TK_URL&&navigator.onLine&&!/Sem internet/.test(e.message)){try{localStorage.removeItem('avsms_tk');}catch(_){}}mostrarEntrada(e);}
   finally{if(document.getElementById('app').hasChildNodes())if (window.AVSMS_BOOT) window.AVSMS_BOOT.ready();}
 })();

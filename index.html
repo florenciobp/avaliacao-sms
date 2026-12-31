@@ -1948,7 +1948,7 @@ Object.assign(A,{
 const TMP_ST={ATIVO:['Ativo','#A8B937'],VENCIDO:['Vencido','#F7873B'],REVOGADO:['Revogado','#8A8FA8']};
 function vTempAdmin(){const T=S.temps;if(!T)return '';
   return `<div class="box"><div class="row sb"><b class="h" style="font-size:16px">Acessos temporários · sondas e serviços</b><button class="lnk" data-a="tmpNovo">+ Criar</button></div>
-  <span class="muted sm">Vale ${T.dias} dias e pode ser renovado ${T.renovMax===1?'uma vez':T.renovMax+' vezes'} por mais ${T.dias}. O link e a senha chegam só no seu e-mail corporativo; repasse à equipe. A pessoa entra como autor, só na sonda e nos formulários escolhidos.</span>
+  <span class="muted sm">Vale ${T.dias} dias e pode ser renovado ${T.renovMax===1?'uma vez':T.renovMax+' vezes'} por mais ${T.dias}. O link e a senha chegam só no seu e-mail corporativo; repasse à equipe. A pessoa entra como autor, só na sonda e nos formulários escolhidos. Tudo o que ela enviar fica vinculado à sua conta e vai para revisão só sua: só entra no sistema (listas, indicadores e tratativas) depois que você validar.</span>
   ${T.lista.length?T.lista.map(t=>{const st=TMP_ST[t.status]||[t.status,'#8A8FA8'];return `<div class="box" style="margin-top:8px"><div class="row sb"><b>${esc(t.sonda)} · ${esc(t.regional)}</b><span class="badge" style="background:${st[1]};color:#fff">${esc(st[0])}</span></div>
     ${t.descricao?`<span class="muted sm">${esc(t.descricao)}</span>`:''}<span class="muted sm">${esc(t.modulos.join(' · '))}</span>
     <span class="muted sm">Criado ${esc(fmtD(String(t.criadoEm).slice(0,10)))} · vence ${esc(fmtD(String(t.expiraEm).slice(0,10)))} · renovações ${t.renovacoes}/${T.renovMax}</span>
